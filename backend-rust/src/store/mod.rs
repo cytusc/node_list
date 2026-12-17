@@ -410,7 +410,7 @@ SELECT reason, count(*) AS total FROM (
  WHEN c.payload->>'reachable' IS DISTINCT FROM 'true'
    OR c.payload->>'incarnation' IS DISTINCT FROM n.incarnation
    OR c.payload->>'configDigest' IS DISTINCT FROM n.digest THEN 'unverified'
-" WHEN e.payload->>'verified' IS DISTINCT FROM 'true' OR e.checked_at<=now()-interval '6 hours'
+ WHEN e.payload->>'verified' IS DISTINCT FROM 'true' OR e.checked_at<=now()-interval '6 hours'
   OR e.payload->>'ip' IS DISTINCT FROM e.ip OR coalesce(e.ip,'')='' OR coalesce(e.payload->>'error','')<>''
   OR e.payload->>'configDigest' IS DISTINCT FROM n.digest
   OR e.payload->>'incarnation' IS DISTINCT FROM n.incarnation THEN 'unverifiedExit'

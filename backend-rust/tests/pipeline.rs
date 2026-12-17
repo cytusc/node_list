@@ -402,6 +402,21 @@ async fn rust_pipeline_isolated_postgres_and_http() {
             .status(),
         401
     );
+    // Executing the full production visibility query catches SQL syntax
+    // regressions that simply checking application startup cannot detect.
+    let services: Value = http
+        .get(format!("{endpoint}/api/services"))
+        .header("Cookie", cookie)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(services["liveness"]["visibility"]["published"], 1);
+    assert!(services["services"].as_array().is_some());
     // Authenticate the real signed API and prove durable nonce replay protection.
     use hmac::{Hmac, Mac};
     let path = "/api/open/v1/countries";
