@@ -22,7 +22,7 @@ export async function copyText(text: string, source: HTMLElement) {
   input.style.cssText =
     "position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px";
   // Keep the input inside the dialog so its focus trap allows selection.
-  (source.closest('[role="dialog"]') || document.body).append(input);
+  (source.closest('dialog, [role="dialog"]') || document.body).append(input);
   try {
     input.focus({ preventScroll: true });
     input.select();
@@ -32,9 +32,8 @@ export async function copyText(text: string, source: HTMLElement) {
     }
   } finally {
     input.remove();
-    if (focused instanceof HTMLElement) {
-      focused.focus({ preventScroll: true });
-    }
+    const returnTarget = focused instanceof HTMLElement && focused !== document.body ? focused : source;
+    if (returnTarget.isConnected) returnTarget.focus({ preventScroll: true });
     if (selection) {
       selection.removeAllRanges();
       ranges.forEach((range) => selection.addRange(range));
