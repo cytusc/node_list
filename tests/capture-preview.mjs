@@ -71,7 +71,7 @@ try {
   });
   await d.screenshot({path:join(output,"Glisse-operations.png"),animations:"disabled"});
 
-  const mobile=await context(390,844,"dark",await desktop.storageState());
+  const mobile=await context(390,844,"dark",{cookies:await desktop.cookies(),origins:[]});
   const m=await mobile.newPage();
   await m.goto(origin.href);
   await m.getByRole("button",{name:/隔离样本 · /}).first().waitFor();
