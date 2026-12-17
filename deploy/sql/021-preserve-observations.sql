@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout = '10s';
 SET LOCAL statement_timeout = '120s';
 SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('node-explorer-schema'));
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 UPDATE node_explorer_connectivity c SET payload=jsonb_set(c.payload,'{configDigest}',to_jsonb(md5((n.node - 'rawLink' - 'generatedLink')::text)))
 FROM node_explorer_node_registry n
 WHERE c.identity=n.identity AND c.payload->>'configDigest'=md5(n.node::text);

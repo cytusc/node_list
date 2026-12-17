@@ -10,7 +10,7 @@ SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('node-explorer-
 -- 1. Rebuild the publishing views. live_facts now requires a recent
 --    connectivity verdict and a confirmed exit, so "available" on the page
 --    means "recently reachable and its exit was actually observed".
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 
 -- 2. Spread the liveness backlog. Every dead address used to return after one
 --    interval, so the due queue reached ~18k rows and a full cycle took hours;

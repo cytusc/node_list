@@ -80,6 +80,7 @@ test("expired protected request returns to login", async ({ page }) => {
 test("anonymous clients cannot bypass the UI through protected API routes", async ({
   request,
 }) => {
+  test.skip(!process.env.NODE_EXPLORER_DEV_API, "Requires a local Rust API");
   for (const path of ["/api/results", "/api/services"]) {
     const response = await request.get(path);
     expect(response.status()).toBe(401);

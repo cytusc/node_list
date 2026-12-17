@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: { assetsInlineLimit: 0 },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { proxy: { "/api": "http://127.0.0.1:3001" } },
+  server: { proxy: { "/api": process.env.NODE_EXPLORER_DEV_API || "http://127.0.0.1:3001" } },
 });

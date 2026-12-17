@@ -1,17 +1,17 @@
-# Five independently restartable application services. PostgreSQL is an existing external service.
 x-environment: &environment
   PGHOST: ${PGHOST:?Set PGHOST in .env}
   PGPORT: ${PGPORT:-5432}
   PGDATABASE: ${PGDATABASE:?Set PGDATABASE in .env}
   PGUSER: ${PGUSER:?Set PGUSER in .env}
   PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-  PGPOOL_MAX: ${PGPOOL_MAX:-8}
+  PGPOOL_MAX: ${PGPOOL_MAX:-4}
 x-app: &app
   image: ghcr.io/cytusc/node_list:${IMAGE_TAG:-latest}
   restart: unless-stopped
   init: true
   environment: *environment
   networks: [default, postgres]
+  mem_limit: ${APP_MEM_LIMIT:-96m}
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]
@@ -20,11 +20,10 @@ x-app: &app
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
 services:
-  # 网页接口：PHP/webman（Workerman）。镜像默认 CMD 就是 php start.php start，
-  # 这里不重复写 command。read_only 下 Workerman 要写 runtime/（pid/status/log），
-  # 用 tmpfs 兜；容器重建即丢，无状态。
   node-explorer:
     <<: *app
+    command: [api]
+    mem_limit: ${API_MEM_LIMIT:-256m}
     environment:
       <<: *environment
       AUTH_USERNAME: ${AUTH_USERNAME:-}
@@ -32,28 +31,35 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       OPEN_API_APP_ID: ${OPEN_API_APP_ID:-}
       OPEN_API_SECRET: ${OPEN_API_SECRET:-}
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+      PUBLIC_DIR: /app/public
+      RESULTS_CACHE_MS: ${RESULTS_CACHE_MS:-5000}
+      API_DEFAULT_LIMIT: ${API_DEFAULT_LIMIT:-50}
+      API_MAX_LIMIT: ${API_MAX_LIMIT:-200}
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3001}:3001"
-    tmpfs:
-      - /tmp
-      # 容器以 node(uid 1000) 运行，tmpfs 默认 755 root 不可写会导致 Workerman
-      # 建 runtime/logs 等目录 Permission denied 而崩溃；mode=0777 放行（CI 冒烟同款）。
-      - /app/webman/runtime:mode=0777
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3001/api/health]
+      interval: 15s
+      timeout: 5s
+      retries: 3
   source-ingest:
     <<: *app
     command: [node-source]
+    mem_limit: ${SOURCE_MEM_LIMIT:-448m}
     environment:
-      PGHOST: ${PGHOST:?Set PGHOST in .env}
-      PGPORT: ${PGPORT:-5432}
-      PGDATABASE: ${PGDATABASE:?Set PGDATABASE in .env}
-      PGUSER: ${PGUSER:?Set PGUSER in .env}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+      <<: *environment
       PGPOOL_MAX: ${SOURCE_PGPOOL_MAX:-4}
       SOURCE_CONVERTER: /app/services/node-source-converter/converter.mjs
+      SOURCE_CONVERT_CHUNK_SIZE: ${SOURCE_CONVERT_CHUNK_SIZE:-5000}
+      SOURCE_NODE_HEAP_MB: ${SOURCE_NODE_HEAP_MB:-128}
       SOURCE_SUBSCRIPTIONS: ${SOURCE_SUBSCRIPTIONS:-}
       SOURCE_PROVIDERS: ${SOURCE_PROVIDERS:-subs-check,proxio-all,Jakee-http,xyzs996-all,fmw86-socks5,fmw86-http}
-      PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS: ${PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS:-1800}
+      PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS: ${PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS:-7200}
       SUBS_CHECK_DIR: /data/sub
+      QILAN_SESSION: ${QILAN_SESSION:-}
+      QILAN_SESSION_FILE: ${QILAN_SESSION_FILE:-}
     volumes:
       - type: bind
         source: ${SUBS_CHECK_HOST_DIR:?Set SUBS_CHECK_HOST_DIR in .env}
@@ -65,38 +71,17 @@ services:
       interval: 30s
       timeout: 10s
       start_period: 60s
-  exit-provision:
-    <<: *app
-    command: [node-exit]
-    environment:
-      PGHOST: ${PGHOST:?Set PGHOST in .env}
-      PGPORT: ${PGPORT:-5432}
-      PGDATABASE: ${PGDATABASE:?Set PGDATABASE in .env}
-      PGUSER: ${PGUSER:?Set PGUSER in .env}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-      PGSSLMODE: ${PGSSLMODE:-prefer}
-      EXIT_WORKERS: ${EXIT_WORKERS:-4}
-      EXIT_TIMEOUT_SECONDS: ${EXIT_TIMEOUT_SECONDS:-25}
-      EXIT_INTERVAL_SECONDS: ${EXIT_INTERVAL_SECONDS:-1800}
-      EXIT_RETRY_SECONDS: ${EXIT_RETRY_SECONDS:-300}
-    healthcheck:
-      test: [CMD, node-exit, -health]
-      interval: 10s
-      timeout: 6s
-      start_period: 60s
   exit-attributes:
     <<: *app
     command: [node-attributes]
+    mem_limit: ${ATTRIBUTES_MEM_LIMIT:-96m}
     environment:
-      PGHOST: ${PGHOST:?Set PGHOST in .env}
-      PGPORT: ${PGPORT:-5432}
-      PGDATABASE: ${PGDATABASE:?Set PGDATABASE in .env}
-      PGUSER: ${PGUSER:?Set PGUSER in .env}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-      ATTR_WORKERS: ${ATTR_WORKERS:-3}
-      ATTR_TIMEOUT_SECONDS: ${ATTR_TIMEOUT_SECONDS:-45}
-      ATTR_RETRY_SECONDS: ${ATTR_RETRY_SECONDS:-1800}
-      IPPURE_API_ORIGIN: ${IPPURE_API_ORIGIN:-https://api.123169.xyz}
+      <<: *environment
+      PGPOOL_MAX: ${ATTRIBUTES_PGPOOL_MAX:-4}
+      ATTRIBUTES_WORKERS: ${ATTRIBUTES_WORKERS:-4}
+      ATTRIBUTES_TIMEOUT_SECONDS: ${ATTRIBUTES_TIMEOUT_SECONDS:-30}
+      ATTRIBUTES_RETRY_SECONDS: ${ATTRIBUTES_RETRY_SECONDS:-21600}
+      IPPURE_ORIGIN: ${IPPURE_API_ORIGIN:-https://api.123169.xyz}
       IP_PROVIDERS: ${IP_PROVIDERS:-}
       IPINFO_TOKEN: ${IPINFO_TOKEN:-}
       IP_API_PRO_KEY: ${IP_API_PRO_KEY:-}
@@ -110,19 +95,27 @@ services:
   node-liveness:
     <<: *app
     command: [node-liveness]
+    mem_limit: ${LIVENESS_MEM_LIMIT:-224m}
     environment:
-      PGHOST: ${PGHOST:?Set PGHOST in .env}
-      PGPORT: ${PGPORT:-5432}
-      PGDATABASE: ${PGDATABASE:?Set PGDATABASE in .env}
-      PGUSER: ${PGUSER:?Set PGUSER in .env}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-      PGSSLMODE: ${PGSSLMODE:-prefer}
-      LIVENESS_XRAY_WORKERS: ${LIVENESS_XRAY_WORKERS:-12}
-      LIVENESS_MIHOMO_WORKERS: ${LIVENESS_MIHOMO_WORKERS:-12}
-      LIVENESS_TIMEOUT_SECONDS: ${LIVENESS_TIMEOUT_SECONDS:-8}
-      LIVENESS_INTERVAL_SECONDS: ${LIVENESS_INTERVAL_SECONDS:-1800}
+      <<: *environment
+      PGPOOL_MAX: ${LIVENESS_PGPOOL_MAX:-2}
+      # On 2C2G one batch is the memory-bound unit. 24 in-flight probes finish
+      # a 300-node batch quickly, while only one kernel is ever resident.
+      LIVENESS_WORKERS: ${LIVENESS_WORKERS:-32}
+      LIVENESS_TIMEOUT_SECONDS: ${LIVENESS_TIMEOUT_SECONDS:-5}
+      LIVENESS_INTERVAL_SECONDS: ${LIVENESS_INTERVAL_SECONDS:-7200}
       LIVENESS_RETRY_SECONDS: ${LIVENESS_RETRY_SECONDS:-60}
       LIVENESS_MAX_BACKOFF_SECONDS: ${LIVENESS_MAX_BACKOFF_SECONDS:-86400}
+      LIVENESS_BATCH_SIZE: ${LIVENESS_BATCH_SIZE:-300}
+      LIVENESS_PORT_BASE: ${LIVENESS_PORT_BASE:-21000}
+      LIVENESS_POLL_SECONDS: ${LIVENESS_POLL_SECONDS:-5}
+      EXIT_TIMEOUT_SECONDS: ${EXIT_TIMEOUT_SECONDS:-15}
+      EXIT_INTERVAL_SECONDS: ${EXIT_INTERVAL_SECONDS:-14400}
+      EXIT_RETRY_SECONDS: ${EXIT_RETRY_SECONDS:-300}
+      EXIT_ECHO_ENDPOINTS: ${EXIT_ECHO_ENDPOINTS:-}
+      KERNEL_MEMLIMIT: ${KERNEL_MEMLIMIT:-64MiB}
+      KERNEL_START_TIMEOUT_SECS: ${KERNEL_START_TIMEOUT_SECS:-10}
+      PROBE_TARGETS: ${PROBE_TARGETS:-}
     healthcheck:
       test: [CMD, node-liveness, -health]
       interval: 10s

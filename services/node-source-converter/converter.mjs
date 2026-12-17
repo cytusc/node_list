@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import canonicalize from 'canonicalize';
 import { parseDocument } from 'yaml';
 
@@ -197,7 +198,7 @@ export function convertBatch(request) {
   });
   return { version: VERSION, nodes, rejected, total: items.length };
 }
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     let size = 0, chunks = [];
     for await (const chunk of process.stdin) { size += chunk.length; if (size > MAX_BYTES) fail('input-limit'); chunks.push(chunk); }

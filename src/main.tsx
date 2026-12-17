@@ -4,6 +4,7 @@ import { AuthGate } from "./components/auth-gate";
 import "./index.css";
 
 const Services = React.lazy(() => import("./pages/Services"));
+const Settings = React.lazy(() => import("./pages/Settings"));
 const App = React.lazy(() => import("./App"));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -16,7 +17,13 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           </div>
         }
       >
-        {window.location.pathname === "/services" ? <Services /> : <App />}
+        {window.location.pathname === "/services" ? (
+          <Services />
+        ) : window.location.pathname === "/settings" ? (
+          <Settings />
+        ) : (
+          <App />
+        )}
       </React.Suspense>
     </AuthGate>
   </React.StrictMode>,

@@ -151,6 +151,7 @@ test("shows stored IPPure fields in desktop details and mobile cards", async ({
             udp: false,
             speed: 0,
             ip: "8.8.8.8",
+            exit: { ip: "82.38.64.237", verified: true, version: 1, checkedAt: "2026-10-11T00:00:00Z" },
             ippure: {
               status: "success",
               attempts: 1,
@@ -287,6 +288,7 @@ test("retains an IPv6 exit and distinguishes unsupported scoring from a dead nod
             tls: true,
             udp: false,
             speed: 0,
+            exit: { ip: "2001:db8::23", verified: true, version: 1, checkedAt: "2026-10-12T00:00:00Z" },
             ippure: {
               status: "unsupported",
               attempts: 1,

@@ -49,48 +49,14 @@ jobs:
         run: |
           bash -n deploy/update.sh
           python3 -m unittest discover -s deploy -p 'test_*.py' -v
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - name: Lint and test the Go backend
+      - name: Test Rust backend with isolated PostgreSQL
         env:
           NODE_EXPLORER_TEST_PG: postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test
-        working-directory: backend
         run: |
-          gofmt -l . | tee /tmp/gofmt.out
-          test ! -s /tmp/gofmt.out
-          go vet ./...
-          go test -race ./...
-      - name: Verify independent private Mihomo routing
-        working-directory: backend
-        run: |
-          curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.27/mihomo-linux-amd64-v1.19.27.gz -o /tmp/mihomo.gz
-          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
-          chmod +x /tmp/mihomo
-          LIVENESS_TEST_MIHOMO=/tmp/mihomo go test -race ./internal/liveness ./internal/exitprobe -run '^TestReal' -count=1 -v
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: mbstring, pdo_pgsql, pdo_sqlite, pcntl, sockets
-          coverage: none
-          tools: composer
-      - name: Test the webman API (offline + integration)
-        run: |
-          composer install --working-dir=webman --no-interaction --no-progress --quiet
-          php webman/tests/run.php
-          php webman/tests/auth.php
-          php webman/tests/open-api.php
-          # 独立库：集成夹具会 TRUNCATE 相关表，不能和 Go 测试/冒烟共用 node_explorer_test
-          psql "postgresql://postgres:test_password@127.0.0.1:5432/postgres" \
-            -c "DROP DATABASE IF EXISTS node_explorer_webman_test" \
-            -c "CREATE DATABASE node_explorer_webman_test"
-          PGURL="postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_webman_test" \
-            bash webman/tests/fixtures/load.sh
-          PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=test_password \
-            PGDATABASE=node_explorer_webman_test php webman/tests/integration.php
-          PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=test_password \
-            PGDATABASE=node_explorer_webman_test php webman/tests/open-api-integration.php
+          rustup toolchain install stable --profile minimal --component rustfmt
+          cargo +stable fmt --manifest-path backend-rust/Cargo.toml --all --check
+          cargo +stable test --manifest-path backend-rust/Cargo.toml --locked --all-targets
+          cargo +stable test --manifest-path backend-rust/Cargo.toml --locked --lib -- --ignored
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
@@ -154,36 +120,12 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }}
           cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }},mode=max,image-manifest=true,oci-mediatypes=true
-      - name: Prepare native smoke test tools
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          if ! command -v psql >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          curl -fL --retry 3 "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.27/mihomo-linux-${ARCH}-v1.19.27.gz" -o /tmp/mihomo.gz
-          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
-          chmod +x /tmp/mihomo
       - name: Smoke test published image
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          # 冒烟库是全新库，但接口层只读取 node_explorer_live_* 视图（原由 Go 后端迁移创建，
-          # Go 下线后这些 DDL 不再随镜像启动执行）。这里手动建 schema（视图 + 基表），
-          # 但不可灌 seed——否则 /api/results 的 total!=0 断言会失败。
-          # 生产 PG 在 v1.4.12 时代已由 Go 迁移建好这些对象，部署不受影响。
-          psql "postgresql://postgres:test_password@127.0.0.1:5432/postgres" \
-            -c "DROP DATABASE IF EXISTS node_explorer_test" \
-            -c "CREATE DATABASE node_explorer_test"
-          for f in backend/internal/database/schema.sql; do
-            psql "postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test" \
-              -v ON_ERROR_STOP=1 -q -f "$f"
-          done
-          # read_only 下 PHP 的 runtime/（pid/status/log/缓存）必须是 tmpfs，
-          # 否则 Workerman 起不来——这正是 compose 里 node-explorer 的 tmpfs 段。
-          AUTH_PASSWORD_HASH=$(docker run --rm --entrypoint php "$IMAGE_NAME@$IMAGE_DIGEST" -r "echo password_hash('smoke-test-password', PASSWORD_DEFAULT);")
-          docker run -d --read-only --tmpfs /tmp --tmpfs /app/webman/runtime:mode=0777 --network host \
+          AUTH_PASSWORD_HASH=$(printf '%s\n' smoke-test-password | docker run --rm -i --entrypoint api "$IMAGE_NAME@$IMAGE_DIGEST" --hash-password)
+          docker run -d --read-only --tmpfs /tmp --network host \
             -e AUTH_USERNAME=smoke -e AUTH_PASSWORD_HASH="$AUTH_PASSWORD_HASH" -e AUTH_COOKIE_SECURE=false \
             -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGDATABASE=node_explorer_test \
             -e PGUSER=postgres -e PGPASSWORD=test_password --name node-explorer-smoke "$IMAGE_NAME@$IMAGE_DIGEST"
@@ -302,14 +244,14 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Package production files
         if: startsWith(github.ref, 'refs/tags/')
-        # webman/ 只打包源码：vendor 由镜像的 composer stage 重装，runtime 是运行产物。
+        # 发布镜像随 GitHub release 交付；不打包本机 Rust 构建缓存。
         # 生产跑容器镜像，这份 tar 是服务器上的参考副本与部署脚本集合。
-        run: tar -czf node-explorer-${{ github.ref_name }}.tar.gz --exclude='webman/vendor' --exclude='webman/runtime' --exclude='webman/composer.phar' --exclude='services/node-source-converter/node_modules' dist backend webman services package.json package-lock.json Dockerfile compose.yaml compose.subs-check.yaml compose.qilan.yaml deploy docs README.md MODULAR_SERVICES.md .env.example
+        run: tar -czf node-explorer-${{ github.ref_name }}.tar.gz --exclude='backend-rust/target' --exclude='services/node-source-converter/node_modules' dist backend-rust services package.json package-lock.json Dockerfile compose.yaml compose.subs-check.yaml compose.qilan.yaml deploy docs README.md MODULAR_SERVICES.md .env.example
       - name: Create GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_DIGEST: ${{ steps.manifest.outputs.digest }}
         run: |
-          printf '容器镜像：`%s:%s`\n\n镜像摘要：`%s`\n\n独立 node-liveness 服务唯一维护节点可用状态：兼容节点优先 Xray，其他节点及 Xray 失败回退 Mihomo；移除 recovery、dead-verify 和 manager sweeper。部署说明见 docs/service-refactoring/10-node-liveness.md。\n' "$IMAGE_NAME" "$GITHUB_REF_NAME" "$IMAGE_DIGEST" > /tmp/release-notes.md
+          printf '容器镜像：`%s:%s`\n\n镜像摘要：`%s`\n\n默认应用镜像只运行 Rust 服务。测活与出口合并到同一内核批次。升级和回滚说明见 docs/rust-migration-implementation.md。\n' "$IMAGE_NAME" "$GITHUB_REF_NAME" "$IMAGE_DIGEST" > /tmp/release-notes.md
           gh release create "$GITHUB_REF_NAME" "node-explorer-$GITHUB_REF_NAME.tar.gz" --title "$GITHUB_REF_NAME" --notes-file /tmp/release-notes.md --verify-tag

@@ -8,14 +8,13 @@
 !src/**
 !public/
 !public/**
-!backend/
-!backend/**
-!webman/
-!webman/**
-# 本地 composer install / 运行产物不进构建上下文（vendor 由 composer stage 重装）
-webman/vendor
-webman/runtime
-webman/composer.phar
+!backend-rust/
+!backend-rust/Cargo.toml
+!backend-rust/Cargo.lock
+!backend-rust/src/
+!backend-rust/src/**
+!backend-rust/db/
+!backend-rust/db/**
 
 !services/
 !services/node-source-converter/

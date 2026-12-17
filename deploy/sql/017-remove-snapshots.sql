@@ -13,6 +13,6 @@ ALTER TABLE IF EXISTS node_explorer_source_batches DROP COLUMN IF EXISTS snapsho
 DROP TABLE IF EXISTS node_explorer_snapshot_members;
 DROP TABLE IF EXISTS node_explorer_snapshots;
 DROP COLLATION IF EXISTS node_explorer_numeric;
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 INSERT INTO node_explorer_service_migrations(version) VALUES(17) ON CONFLICT DO NOTHING;
 COMMIT;

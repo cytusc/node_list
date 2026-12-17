@@ -43,6 +43,6 @@ ALTER TABLE node_explorer_node_registry DROP COLUMN IF EXISTS historical_residen
  DROP COLUMN IF EXISTS connection_key, DROP COLUMN IF EXISTS source_at;
 DELETE FROM node_explorer_service_status WHERE service NOT IN
  ('api','source-ingest','node-liveness','exit-provision','exit-attributes');
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 INSERT INTO node_explorer_service_migrations(version) VALUES(16) ON CONFLICT DO NOTHING;
 COMMIT;

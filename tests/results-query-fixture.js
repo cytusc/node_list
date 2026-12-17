@@ -14,6 +14,7 @@ export const resultSortKeys = [
   "country",
   "name",
   "type",
+  "source",
   "speed",
   "asnOrganization",
   "ipSource",
@@ -44,6 +45,7 @@ export function parseResultsQuery(params) {
     "country",
     "type",
     "network",
+    "source",
     "features",
     "ipSource",
     "ipAttributes",
@@ -72,6 +74,7 @@ export function parseResultsQuery(params) {
     countries: list("country"),
     types: list("type"),
     networks: list("network"),
+    sources: list("source"),
     features,
     ipSources: list("ipSource"),
     ipAttributes: list("ipAttributes"),
@@ -87,7 +90,7 @@ export function resultsMetadata(results) {
   const counts = (key) => {
     const values = new Map();
     for (const node of nodes) {
-      const value = node[key] || "unknown";
+      const value = (key === "subTag" ? node.subTag?.trim().toLowerCase() : node[key]) || "unknown";
       values.set(value, (values.get(value) || 0) + 1);
     }
     return [...values]
@@ -130,6 +133,7 @@ export function resultsMetadata(results) {
     country: counts("country"),
     type: counts("type"),
     network: counts("network"),
+    source: counts("subTag"),
     ipSource: ipCounts("source"),
     ipAttributes: ipCounts("attributes"),
     features: ["tls", "reality", "udp"].map((value) => ({
@@ -182,6 +186,7 @@ export function resultSortValue(n, sort) {
         .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "")
         .trim() || n.name
     );
+  if (sort === "source") return n.subTag?.trim().toLowerCase() || "unknown";
   if (["country", "type", "speed"].includes(sort)) return n[sort];
   if (n.ippure?.status !== "success") return undefined;
   return {
@@ -209,6 +214,7 @@ export function paginateResults(results, query) {
       (!query.types.length || query.types.includes(n.type || "unknown")) &&
       (!query.networks.length ||
         query.networks.includes(n.network || "unknown")) &&
+      (!query.sources.length || query.sources.includes(n.subTag?.trim().toLowerCase() || "unknown")) &&
       query.features.every((key) => !!n[key]) &&
       (!query.ipSources?.length ||
         (n.ippure?.status === "success" &&

@@ -14,13 +14,19 @@ export type MonitorData = {
     mihomoQueued: number | null;
     inFlight: number | null;
     lastCompletedAt: string | null;
+    cycleStartedAt?: string | null;
+    lastDurationSeconds?: number | null;
+    peakRssMb?: number | null;
+    kernelStarts?: number | null;
+    kernelFailures?: number | null;
+    pgWaitMs?: number | null;
     results?: Record<
       "reachable" | "unreachable" | "config_error" | "infrastructure",
       number
     >;
-    visibility?: Record<
-      "published" | "unavailable" | "expired" | "unverified" | "unverifiedExit",
+    visibility?: Partial<Record<
+      "published" | "dormant" | "unavailable" | "expired" | "unverified" | "unverifiedExit",
       number
-    >;
+    >>;
   };
 };

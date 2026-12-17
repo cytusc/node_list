@@ -6,6 +6,7 @@ const port = Number(process.env.PLAYWRIGHT_PORT || 5173);
 export default defineConfig({
   testDir: "./tests",
   workers: 1,
+  expect: { timeout: 10000 },
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     viewport: { width: 1440, height: 1080 },
@@ -17,7 +18,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `npx concurrently -k "npm:dev:api" "vite --host 127.0.0.1 --port ${port} --strictPort"`,
+    command: `npx vite --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
   },

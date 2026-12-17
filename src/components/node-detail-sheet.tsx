@@ -46,6 +46,10 @@ export function NodeDetailSheet({
   mediaCheck,
   onCopy,
 }: NodeDetailSheetProps) {
+  // Defense in depth for cached old responses that still carry another IP's labels.
+  const ippure = selected?.exit?.ip && selected.ippure?.ip === selected.exit.ip
+    ? selected.ippure
+    : undefined;
   return (
     <Sheet
       open={!!selected}
@@ -61,9 +65,8 @@ export function NodeDetailSheet({
                 <Flag code={selected.country} />
                 {countryName(selected.country)}
                 {selected.claimedCountry &&
-                  selected.country &&
                   selected.claimedCountry.toUpperCase() !==
-                    selected.country.toUpperCase() && (
+                    selected.country?.toUpperCase() && (
                     <Badge
                       variant="outline"
                       className="border-amber-500 text-amber-600"
@@ -98,7 +101,7 @@ export function NodeDetailSheet({
                   ["端口", selected.port],
                   ["传输方式", selected.network],
                   ["SNI", selected.sni],
-                  ["出口 IP", selected.ippure?.ip],
+                  ["出口 IP", selected.exit?.ip],
                   ["上游检测 IP", selected.ip],
                   ["来源标签", selected.subTag],
                   ["IP 风险", selected.ipRisk],
@@ -156,7 +159,7 @@ export function NodeDetailSheet({
                   ["出口检查时间", timeLabel(selected.exit?.checkedAt)],
                   [
                     "IP 属性时间",
-                    timeLabel(selected.ippure?.classification?.checkedAt),
+                    timeLabel(ippure?.classification?.checkedAt),
                   ],
                 ].map(([label, value]) => (
                   <div className="detail-field" key={label}>
@@ -166,50 +169,50 @@ export function NodeDetailSheet({
                 ))}
               </dl>
               <h3>IPPure 检测</h3>
-              {selected.ippure?.ip && (
+              {selected.exit?.ip && (
                 <dl>
                   <div className="detail-field">
                     <dt>检测出口 IP</dt>
-                    <dd>{selected.ippure.ip}</dd>
+                    <dd>{selected.exit.ip}</dd>
                   </div>
-                  {selected.ippure.exitIPSource && (
+                  {ippure?.exitIPSource && (
                     <div className="detail-field">
                       <dt>出口查询服务</dt>
-                      <dd>{selected.ippure.exitIPSource}</dd>
+                      <dd>{ippure.exitIPSource}</dd>
                     </div>
                   )}
                 </dl>
               )}
-              {selected.ippure?.status === "success" ? (
+              {ippure?.status === "success" ? (
                 <>
                   <dl>
                     {[
-                      ["ASN", selected.ippure.asn || "待补采"],
+                      ["ASN", ippure.asn || "待补采"],
                       [
                         "ASN 组织",
-                        selected.ippure.asnOrganization || "待补采",
+                        ippure.asnOrganization || "待补采",
                       ],
                       [
                         "出口国家",
-                        selected.ippure.country
-                          ? `${countryName(selected.ippure.country)}（${selected.ippure.country.toUpperCase()}）`
+                        ippure.country
+                          ? `${countryName(ippure.country)}（${ippure.country.toUpperCase()}）`
                           : "待补采",
                       ],
                       [
                         "人机流量比",
-                        selected.ippure.humanPercent == null
+                        ippure.humanPercent == null
                           ? trafficRatioMessage(
-                              selected.ippure.trafficRatioStatus,
+                              ippure.trafficRatioStatus,
                             )
-                          : `human ${selected.ippure.humanPercent}% / bot ${selected.ippure.botPercent}%`,
+                          : `human ${ippure.humanPercent}% / bot ${ippure.botPercent}%`,
                       ],
-                      ["IP 来源", selected.ippure.source],
-                      ["IP 属性", selected.ippure.attributes?.join(" · ")],
+                      ["IP 来源", ippure.source],
+                      ["IP 属性", ippure.attributes?.join(" · ")],
                       [
                         "IPPure 系数",
-                        `${selected.ippure.score}% ${selected.ippure.label}`,
+                        `${ippure.score}% ${ippure.label}`,
                       ],
-                      ["检测时间", timeLabel(selected.ippure.checkedAt)],
+                      ["检测时间", timeLabel(ippure.checkedAt)],
                     ].map(([label, value]) => (
                       <div className="detail-field" key={label}>
                         <dt>{label}</dt>
@@ -219,10 +222,10 @@ export function NodeDetailSheet({
                   </dl>
                   <div
                     className="ippure-scale"
-                    aria-label={`IPPure 系数 ${selected.ippure.score}%`}
+                    aria-label={`IPPure 系数 ${ippure.score}%`}
                   >
                     <div className="ippure-track">
-                      <span style={{ left: `${selected.ippure.score}%` }} />
+                      <span style={{ left: `${ippure.score}%` }} />
                     </div>
                     <div className="ippure-ticks">
                       {[0, 15, 25, 40, 50, 70, 100].map((n) => (
@@ -234,20 +237,19 @@ export function NodeDetailSheet({
                   </div>
                   <p className="detail-note">
                     系数越低越纯净；人机流量比为 IPPure 提供的 ASN
-                    流量统计。按该节点访问出口查询服务得到的 IP 查询，IPPure
-                    请求可经其他可用节点转发。
+                    流量统计。纯净度只按当前已确认的出口 IP 查询。
                   </p>
                 </>
               ) : (
                 <p className="detail-note">
-                  {selected.ippure?.status === "unsupported"
-                    ? selected.ippure.error
-                    : selected.ippure?.status === "error"
-                      ? selected.ippure.error
-                      : "暂无 IP 属性数据。"}
+                  {ippure?.status === "unsupported"
+                    ? ippure.error
+                    : ippure?.status === "error"
+                      ? ippure.error
+                      : "暂无当前出口的 IP 属性数据。"}
                 </p>
               )}
-              <IPTypeDetails result={selected.ippure} />
+              <IPTypeDetails result={ippure} />
               <h3>服务解锁</h3>
               {(selected.mediaCheck ?? mediaCheck) ? (
                 selected.media?.length ? (

@@ -1,0 +1,2 @@
+# Pinned third-party JS is verified byte-for-byte, including its line endings.
+services/node-source-converter/vendor/proxy-utils.esm.mjs -text

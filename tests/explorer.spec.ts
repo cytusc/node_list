@@ -20,14 +20,19 @@ const results = {
   })),
 };
 
-test("loads real local results with no browser errors", async ({
-  page,
-  request,
-}) => {
+test("loads real local results with no browser errors", async ({ page }) => {
+  const user=process.env.NODE_EXPLORER_TEST_UI_USER;
+  const password=process.env.NODE_EXPLORER_TEST_UI_PASSWORD;
+  test.skip(!process.env.NODE_EXPLORER_DEV_API || !user || !password, "Requires a local Rust API and test credentials");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const response = await request.get("/api/results?page=1&limit=50");
-  test.skip(!response.ok(), "Local subs-check installation is not available");
+  const login = await page.request.post("/api/auth/login", {
+    headers: {"X-Node-Explorer":"1"},
+    data:{username:user,password},
+  });
+  expect(login.ok()).toBeTruthy();
+  const response = await page.request.get("/api/results?page=1&limit=50");
+  expect(response.ok()).toBeTruthy();
   const data = await response.json();
   await page.goto("/");
   await expect(page.locator(".title-count")).toHaveText(

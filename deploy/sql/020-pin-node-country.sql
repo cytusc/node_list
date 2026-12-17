@@ -3,7 +3,7 @@ BEGIN;
 SET LOCAL lock_timeout = '10s';
 SET LOCAL statement_timeout = '120s';
 SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('node-explorer-schema'));
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 UPDATE node_explorer_exits e SET pinned_country=upper(c.country)
 FROM (SELECT e.identity, coalesce(
   CASE WHEN a.payload->>'ip'=e.ip THEN nullif(a.payload->>'country','') END,

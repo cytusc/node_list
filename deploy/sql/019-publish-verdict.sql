@@ -4,6 +4,6 @@ BEGIN;
 SET LOCAL lock_timeout = '10s';
 SET LOCAL statement_timeout = '120s';
 SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('node-explorer-schema'));
-\ir ../../backend/internal/database/schema.sql
+\ir legacy/schema-go-webman.sql
 INSERT INTO node_explorer_service_migrations(version) VALUES(19) ON CONFLICT DO NOTHING;
 COMMIT;
