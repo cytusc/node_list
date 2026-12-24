@@ -208,3 +208,11 @@ npm --prefix services/node-source-converter test
 3. Rust 侧现有转换器测试（`convert.rs` 中 4 条 `#[ignore]`）只覆盖空批、VLESS URI 与分块索引；M2.2 应新增不依赖 Node 的契约测试读取上述两份 JSON，M2.3 再在隔离库对同批输入双跑并核对节点身份零漂移。
 4. 在 M2.3 签名确认前，保留 `converter.mjs`、`vendor/`、`package-lock.json` 作为离线参考；M2.4 再移除 `SOURCE_NODE_BIN` / `SOURCE_CONVERTER` 子进程与镜像中的 Node 复制步骤。
 5. 已知未覆盖：真实大规模订阅语料（本轮仅合成样本）、`wireguard`/`snell`/`hysteria` 等非 URI 矩阵协议的具体字段归一、N>20000 分块与 32 MiB 边界的大报文实测、M1 遗留的真实 API 联调（仍记在 `docs/frontend-rust-refactor.md` 验收清单）。
+
+## 8. M2.2 Rust 离线转换
+
+在 `backend-rust/` 执行 `cargo test --locked --lib ingestion::native`。`src/ingestion/native/mod.rs` 提供 `convert_batch(&Value)`，`links.rs` 复用历史链接解码并补充协议默认值和链接生成。测试直接读取冻结的两份 JSON，无需 Node 或数据库。
+
+已核对 16 组样本的完整输出、20,001 条拒绝约束和按 `chunkSize` 分片后还原的索引。另测 SS、Trojan、TUIC 配置生成链接后再次导入的身份一致性。分块对拍在测试中合并完整 JSON，生产桥接仍使用 `convert.rs` 的分块和合并。
+
+当前验收范围仅覆盖上述输入。未支持生成的配置返回 `unrepresentable`，包括 WireGuard、Snell、SSH、Hysteria 和 AnyTLS。M2.3 需扩充协议选项、数值格式及边界报文的差分样本，并在隔离库核对身份和关联关系。生产仍调用旧转换器，进程限时和输入输出字节限制仍由原路径负责。

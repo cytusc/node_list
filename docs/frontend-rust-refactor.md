@@ -124,5 +124,5 @@
 ### 下一步
 
 1. 在部署机或 GitHub Actions 首次运行新发布流程，确认备份/恢复演练记录、镜像摘要与空库 schema 校验结果。
-2. M2：补五个入口的行为测试、迁移版本清单与单次迁移任务；按第 4 节先做转换器离线对拍，再在隔离库双跑新旧转换，确认节点身份零漂移后切换为进程内 Rust 转换并移除 Node 子进程。**M2.1 已完成（2026-12-24）：契约冻结见 `docs/converter-contract.md`，固定样本在 `backend-rust/tests/fixtures/converter/`，`npm --prefix services/node-source-converter test` 12 项通过（含新增契约测试 3 项）；M2.2 Rust 重写待开始。**
+2. M2：补五个入口的行为测试、迁移版本清单与单次迁移任务；按第 4 节先做转换器离线对拍，再在隔离库双跑新旧转换，确认节点身份零漂移后切换为进程内 Rust 转换并移除 Node 子进程。**M2.1 已完成（2026-12-24）：契约冻结见 `docs/converter-contract.md`，固定样本在 `backend-rust/tests/fixtures/converter/`，`npm --prefix services/node-source-converter test` 12 项通过（含新增契约测试 3 项）；M2.2 已完成（2026-12-24）：原生模块 `backend-rust/src/ingestion/native/` 实现批量转换、链接生成与冻结契约测试，`cargo test --locked --lib` 57 passed / 4 ignored，Node 契约测试 12 passed，生产路径仍保留 Node 桥至 M2.3 对拍通过。**
 3. M3/M4：按第 5 节顺序切换、全流程与回退演练，更新默认 Dockerfile/Compose/npm 脚本，移除旧自有实现；`deploy/update.sh` 目前只匹配 `ghcr.io/cytusc/node_list:`，尚未纳入 `node_list-web` 自动更新，需在 M4 前补齐。

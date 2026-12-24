@@ -258,7 +258,9 @@ async fn load_qilan_session(
     session: &str,
     session_file: &str,
 ) -> Result<String, String> {
-    if let Some((stored, _)) = store::load_setting(&state.pool, store::QILAN_SESSION_SETTING).await? {
+    if let Some((stored, _)) =
+        store::load_setting(&state.pool, store::QILAN_SESSION_SETTING).await?
+    {
         if !stored.trim().is_empty() {
             return Ok(stored.trim().to_string());
         }
