@@ -29,23 +29,101 @@ fn private(v: &Value) -> bool {
     }
 }
 
-fn normalize(mut c: Value) -> Result<Value> {
-    let m = c.as_object_mut().ok_or("invalid")?;
-    m.retain(|k, v| {
-        !matches!(k.as_str(), "name" | "sub_tag")
-            && !matches!(
-                (k.as_str(), &*v),
-                ("udp", Value::Bool(true)) | ("skip-cert-verify", Value::Bool(false))
-            )
-            && !(k == "packet-encoding" && (v == "" || v == "xudp"))
-    });
-    if c["type"] == "socks5" {
-        for k in ["username", "password"] {
-            if c[k] == "" {
-                c.as_object_mut().unwrap().remove(k);
+fn js_numbers(v: &mut Value) {
+    match v {
+        Value::Number(_) => {
+            if let Some(f) = v.as_f64() {
+                if f.is_finite()
+                    && f.fract() == 0.0
+                    && (-9_007_199_254_740_991.0..=9_007_199_254_740_991.0).contains(&f)
+                {
+                    if f >= 0.0 {
+                        *v = json!(f as u64);
+                    } else {
+                        *v = json!(f as i64);
+                    }
+                }
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(js_numbers),
+        Value::Object(m) => m.values_mut().for_each(js_numbers),
+        _ => {}
+    }
+}
+
+pub(super) fn clean_value(mut c: Value) -> Value {
+    if let Some(m) = c.as_object_mut() {
+        m.retain(|k, _| !matches!(k.as_str(), "name" | "sub_tag"));
+        if m.get("type") == Some(&json!("socks5")) {
+            for k in ["username", "password"] {
+                if m.get(k) == Some(&json!("")) {
+                    m.remove(k);
+                }
             }
         }
     }
+    c
+}
+
+pub(super) fn strip_defaults(mut c: Value) -> Value {
+    if let Some(m) = c.as_object_mut() {
+        let remove: Vec<String> = m
+            .iter()
+            .filter(|(k, v)| {
+                k.starts_with('_')
+                    || (*k == "packet-encoding" && (*v == "" || *v == "xudp"))
+                    || (*k == "skip-cert-verify" && **v == Value::Bool(false))
+                    || (*k == "udp" && **v == Value::Bool(true))
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in remove {
+            m.remove(&k);
+        }
+    }
+    c
+}
+
+fn insert_default(m: &mut serde_json::Map<String, Value>, key: &str, value: Value) {
+    if !m.contains_key(key) {
+        m.insert(key.to_string(), value);
+    }
+}
+
+fn missing_text(m: &serde_json::Map<String, Value>, key: &str) -> bool {
+    m.get(key)
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty)
+}
+
+fn is_ip(host: &str) -> bool {
+    host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok()
+}
+
+fn fallback_tls_servername(m: &mut serde_json::Map<String, Value>) {
+    if !missing_text(m, "servername") {
+        return;
+    }
+    if let Some(server) = m.get("server").and_then(Value::as_str) {
+        if !is_ip(server) {
+            m.insert("servername".into(), json!(server));
+            return;
+        }
+    }
+    if m.get("network").and_then(Value::as_str) == Some("ws") {
+        if let Some(host) = m
+            .get("ws-opts")
+            .and_then(|v| v.get("headers"))
+            .and_then(|v| v.get("Host"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+        {
+            m.insert("servername".into(), json!(host));
+        }
+    }
+}
+
+fn endpoint(c: &Value) -> Result<()> {
     let required: &[&str] = match string(&c["type"]) {
         "http" | "socks5" | "hysteria" => &[],
         "ss" => &["cipher", "password"],
@@ -78,12 +156,133 @@ fn normalize(mut c: Value) -> Result<Value> {
     if !matches!(c["port"].as_u64(), Some(1..=65535)) {
         return Err("incomplete");
     }
-    if matches!(string(&c["type"]), "vless" | "vmess")
-        && c["tls"] == true
-        && c["servername"].is_null()
-    {
-        c["servername"] = c["server"].clone();
+    Ok(())
+}
+
+fn normalize_raw(raw: Value) -> Result<Value> {
+    let mut c = clean_value(raw);
+    js_numbers(&mut c);
+    let m = c.as_object_mut().ok_or("invalid")?;
+    let kind = m
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let tls = m.get("tls") == Some(&Value::Bool(true));
+    let fallback = |m: &mut serde_json::Map<String, Value>, key: &str| {
+        if missing_text(m, key) {
+            if let Some(server) = m.get("server").cloned() {
+                if server.as_str().is_some_and(|s| !is_ip(s)) {
+                    m.insert(key.to_string(), server);
+                }
+            }
+        }
+    };
+    match kind.as_str() {
+        "http" | "socks5" => {
+            insert_default(m, "udp", json!(true));
+            if tls {
+                fallback(m, "sni");
+            }
+        }
+        "ss" => insert_default(m, "udp", json!(true)),
+        "vmess" => {
+            insert_default(m, "cipher", json!("auto"));
+            insert_default(m, "udp", json!(true));
+            insert_default(m, "network", json!("tcp"));
+            insert_default(m, "alterId", json!(0));
+            if tls {
+                fallback_tls_servername(m);
+            }
+        }
+        "vless" => {
+            insert_default(m, "udp", json!(true));
+            insert_default(m, "network", json!("tcp"));
+            if tls {
+                fallback_tls_servername(m);
+            }
+        }
+        "trojan" => {
+            insert_default(m, "udp", json!(true));
+            insert_default(m, "network", json!("tcp"));
+            fallback(m, "sni");
+        }
+        "hysteria" | "hysteria2" => {
+            insert_default(m, "udp", json!(true));
+            fallback(m, "sni");
+        }
+        "tuic" => {
+            if m.contains_key("version") {
+                return Err(LOSS);
+            }
+            insert_default(m, "udp", json!(true));
+            fallback(m, "sni");
+            insert_default(m, "alpn", json!(["h3"]));
+            insert_default(m, "congestion-controller", json!("cubic"));
+            insert_default(m, "udp-relay-mode", json!("native"));
+            m.insert("version".into(), json!(5));
+        }
+        "anytls" => {
+            insert_default(m, "udp", json!(true));
+            fallback(m, "sni");
+        }
+        "snell" | "wireguard" | "ssh" => insert_default(m, "udp", json!(true)),
+        _ => return Err("invalid"),
     }
+    Ok(c)
+}
+
+fn finalize_uri(parsed: Value) -> Result<Value> {
+    let mut c = clean_value(parsed);
+    js_numbers(&mut c);
+    if let Some(m) = c.as_object_mut() {
+        let kind = m
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let tls = m.get("tls") == Some(&Value::Bool(true));
+        let fallback = |m: &mut serde_json::Map<String, Value>, key: &str| {
+            if missing_text(m, key) {
+                if let Some(server) = m.get("server").cloned() {
+                    if server.as_str().is_some_and(|s| !is_ip(s)) {
+                        m.insert(key.to_string(), server);
+                    }
+                }
+            }
+        };
+        match kind.as_str() {
+            "vmess" => {
+                insert_default(m, "cipher", json!("auto"));
+                insert_default(m, "network", json!("tcp"));
+                insert_default(m, "alterId", json!(0));
+                if tls {
+                    fallback_tls_servername(m);
+                }
+            }
+            "vless" => {
+                insert_default(m, "network", json!("tcp"));
+                if tls {
+                    fallback_tls_servername(m);
+                }
+            }
+            "trojan" => {
+                insert_default(m, "network", json!("tcp"));
+                fallback(m, "sni");
+            }
+            "hysteria" | "hysteria2" | "anytls" => fallback(m, "sni"),
+            "tuic" => {
+                insert_default(m, "version", json!(5));
+                insert_default(m, "alpn", json!(["h3"]));
+                insert_default(m, "congestion-controller", json!("cubic"));
+                insert_default(m, "udp-relay-mode", json!("native"));
+                fallback(m, "sni");
+            }
+            _ => {}
+        }
+    }
+    let c = strip_defaults(c);
+    endpoint(&c)?;
     Ok(c)
 }
 
@@ -100,6 +299,26 @@ fn sort_keys(v: &mut Value) {
         _ => {}
     }
 }
+
+fn canonical_value(v: &Value) -> String {
+    let mut copy = v.clone();
+    sort_keys(&mut copy);
+    copy.to_string()
+}
+
+fn check_strict(raw: &Value, full: &Value) -> Result<()> {
+    let mut raw_clean = clean_value(raw.clone());
+    js_numbers(&mut raw_clean);
+    let object = raw_clean.as_object().ok_or("invalid")?;
+    for (key, value) in object {
+        let after = full.get(key).unwrap_or(&Value::Null);
+        if canonical_value(value) != canonical_value(after) {
+            return Err(LOSS);
+        }
+    }
+    Ok(())
+}
+
 fn convert(index: usize, item: &Value) -> Result<Value> {
     let original = string(&item["rawLink"]);
     let raw = &item["rawConfig"];
@@ -108,33 +327,28 @@ fn convert(index: usize, item: &Value) -> Result<Value> {
         if private(raw) {
             return Err("unsupported");
         }
-        let mut c = normalize(raw.clone())?;
-        if c["type"] == "trojan" || c["type"] == "tuic" {
-            if c["sni"].is_null() {
-                c["sni"] = c["server"].clone();
-            }
-            let fields = c.as_object_mut().ok_or("invalid")?;
-            if fields["type"] == "trojan" {
-                fields.entry("network").or_insert(json!("tcp"));
-            } else {
-                if fields.contains_key("version") {
-                    return Err(LOSS);
+        let emit = normalize_raw(raw.clone())?;
+        let mut full = emit.clone();
+        if full["type"] == "vless" && full["reality-opts"].is_object() {
+            if let Some(m) = full.as_object_mut() {
+                if missing_text(m, "client-fingerprint") {
+                    m.insert("client-fingerprint".into(), json!("chrome"));
                 }
-                fields.insert("version".into(), json!(5));
-                fields.entry("alpn").or_insert(json!(["h3"]));
-                fields
-                    .entry("congestion-controller")
-                    .or_insert(json!("cubic"));
-                fields.entry("udp-relay-mode").or_insert(json!("native"));
             }
         }
-        let link = links::generate(&c, string(&raw["name"]))?;
-        if normalize(links::parse(&link)?)? != c {
-            return Err(LOSS);
+        check_strict(raw, &full)?;
+        let config = strip_defaults(full);
+        endpoint(&config)?;
+        let link = links::generate(&emit, string(&raw["name"]))?;
+        if config["type"] != "http" {
+            let back = finalize_uri(links::parse(&link)?)?;
+            if canonical_value(&config) != canonical_value(&back) {
+                return Err(LOSS);
+            }
         }
-        (c, link)
+        (config, link)
     } else {
-        (normalize(links::parse(original)?)?, String::new())
+        (finalize_uri(links::parse(original)?)?, String::new())
     };
     let mut material = json!({"config":config});
     sort_keys(&mut material);
@@ -274,6 +488,46 @@ mod tests {
                 convert_batch(&json!({"items":vec![Value::Null;n]})).unwrap_err(),
                 constraint["expectedError"]
             );
+        }
+    }
+
+    #[test]
+    fn diff_snapshot() {
+        let input: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/converter/diff-input.json"
+        ))
+        .unwrap();
+        let expected: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/converter/diff-expected.json"
+        ))
+        .unwrap();
+        assert_eq!(input["version"], CONVERTER_VERSION);
+        for case in input["cases"].as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            let actual = match convert_batch(&case["request"]) {
+                Ok(value) => value,
+                Err(code) => json!({"error": code}),
+            };
+            let want = &expected["cases"][id];
+            assert_eq!(&actual, want, "{id}");
+            if let Some(size) = case["chunkSize"].as_u64() {
+                let items = case["request"]["items"].as_array().unwrap();
+                let mut combined =
+                    json!({"version":CONVERTER_VERSION,"nodes":[],"rejected":[],"total":0});
+                let mut offset = 0;
+                for chunk in items.chunks(size as usize) {
+                    let part = convert_batch(&json!({"items":chunk})).unwrap();
+                    for field in ["nodes", "rejected"] {
+                        for mut row in part[field].as_array().unwrap().iter().cloned() {
+                            row["index"] = json!(offset + row["index"].as_u64().unwrap());
+                            combined[field].as_array_mut().unwrap().push(row);
+                        }
+                    }
+                    offset += part["total"].as_u64().unwrap();
+                }
+                combined["total"] = json!(offset);
+                assert_eq!(&combined, want, "{id} chunked");
+            }
         }
     }
 }

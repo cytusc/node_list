@@ -1,6 +1,6 @@
 # 节点转换器契约冻结（M2.1）
 
-更新：2026-12-24。状态：M2.1 完成。本文冻结 `services/node-source-converter/converter.mjs`（旧 Node 参考实现）对 Rust 侧暴露的输入输出契约、身份算法、拒绝原因与全部非直观行为；M2.2 的 Rust 实现与 M2.3 的新旧对拍以本文和 `backend-rust/tests/fixtures/converter/` 下的样本为准。
+更新：2026-12-24。状态：M2.1 完成，M2.2 完成，M2.3 离线差分完成；隔离库双跑待部署机/CI。本文冻结 `services/node-source-converter/converter.mjs`（旧 Node 参考实现）对 Rust 侧暴露的输入输出契约、身份算法、拒绝原因与全部非直观行为；M2.2 的 Rust 实现与 M2.3 的新旧对拍以本文和 `backend-rust/tests/fixtures/converter/` 下的样本为准。
 
 参考实现与外部边界：
 
@@ -216,3 +216,31 @@ npm --prefix services/node-source-converter test
 已核对 16 组样本的完整输出、20,001 条拒绝约束和按 `chunkSize` 分片后还原的索引。另测 SS、Trojan、TUIC 配置生成链接后再次导入的身份一致性。分块对拍在测试中合并完整 JSON，生产桥接仍使用 `convert.rs` 的分块和合并。
 
 当前验收范围仅覆盖上述输入。未支持生成的配置返回 `unrepresentable`，包括 WireGuard、Snell、SSH、Hysteria 和 AnyTLS。M2.3 需扩充协议选项、数值格式及边界报文的差分样本，并在隔离库核对身份和关联关系。生产仍调用旧转换器，进程限时和输入输出字节限制仍由原路径负责。
+
+## 9. M2.3 离线差分对拍（2026-12-24）
+
+新增文件：
+
+- `backend-rust/tests/fixtures/converter/diff-input.json`：187 组 case（186 组单位置输入 + `chunked_mixed` 12 项、块大小 3）。覆盖协议默认值、raw 数值词法（YAML/JSON 浮点与指数端口）、配置生成往返、URI 解析边界、SS 插件、VMess/WireGuard 等协议选项、文本订阅和进程级错误。
+- `backend-rust/tests/fixtures/converter/diff-expected.json`：由 `services/node-source-converter/diff.mjs --write` 对旧 Node 参考实现生成；`convertBatch` 抛出的进程级错误固化为 `{"error":"invalid"}`。
+- `services/node-source-converter/diff.mjs`、`converter.diff.test.mjs`：Node 侧快照检查与测试入口（已纳入 `npm test`）。
+- `backend-rust/examples/convert_batch.rs`：stdin 单 JSON 请求、stdout 单 JSON 响应的离线适配示例，与 Node CLI 协议一致，可用于后续在线差分。
+- Rust 测试 `ingestion::native::tests::diff_snapshot`：逐 case 对比快照，并验证 `chunkSize` 分片的索引重排和合并结果。
+
+本轮修复的行为差异（保持 `strict-v2/sub-store-2.44.2` 与指纹规则不变）：
+
+1. **raw 数值与严格性**：JSON/YAML 浮点和指数端口按 JS number 归一（`8080.0`、`8.08e3` → `8080`），字符串端口仍为 `unrepresentable`；补充 `rawConfig` 字段与规范化结果的严格比较及生成链接往返比较。
+2. **协议默认值**：按 Sub-Store mihomo 输出补齐 `network:"tcp"`、域名或 VMess/VLESS ws `Host` 派生的 `sni/servername`、`cipher:"auto"`、`alterId:0`、TUIC `version/alpn/congestion-controller/udp-relay-mode` 等；reality 的默认 `client-fingerprint:"chrome"` 仅在规范化配置补齐，不进入 raw 生成链接。
+3. **SOCKS**：`socks5://` 解析带 `tls:false`；兼容 `socks5://user@host:port` 与 `socks://` 的宽松 Base64/无认证边界；生成链接的 fragment 保持原样。
+4. **SS**：支持 `v2ray-plugin`（含 `obfs`/`mode`、`obfs-host`/`host` 别名）与 `obfs-local`/`simple-obfs` 解析和生成，未知插件为 `invalid`；生成后往返校验插件嵌套字段。
+5. **VMess/VLESS/Trojan**：VMess gRPC/ws/http 传输、`tls:false` 丢弃 servername、alpn 逗号数组；VLESS `encryption`、xhttp、`packetEncoding` 仅按原实现影响配置/链接、query 顺序；Trojan `grpc-opts`、`allowInsecure`、alpn、`fp`、缺失 sni 的生成默认 server。
+6. **Hysteria/Hysteria2/TUIC/AnyTLS/WireGuard**：Hysteria1 字段映射与 `protocol` 默认；Hysteria2 忽略 alpn/up/down、必填 `tfo`、兼容未加方括号 IPv6；TUIC `reduce_rtt`/`disable_sni` 布尔值与 query 顺序；AnyTLS `fp/sni`；WireGuard URI 解析进入配置校验分支。Hysteria1 配置生成已支持；WireGuard/Snell/SSH/AnyTLS 生成仍返回 `unrepresentable`。
+
+验证命令与结果：
+
+- `cargo test --locked --lib`：58 passed / 4 ignored（冻结契约、`diff_snapshot`、生成链接身份一致性均通过）。
+- `npm --prefix services/node-source-converter test`：13 passed（原 12 项 + diff 快照 1 项）。
+- `node services/node-source-converter/contract.mjs --check`、`node services/node-source-converter/diff.mjs --check` 均匹配。
+- 临时在线差分探针（Node `convertBatch` 直调 vs `convert_batch` 示例二进制）：186 组单请求零差异。
+
+未完成：隔离 PostgreSQL 双跑（比较接受集、拒绝集、指纹与节点测活、出口、IP 属性关联）因本机无 PostgreSQL/Docker，待部署机或 CI 执行；M2.4 移除 Node 路径尚未开始，生产路径仍保留 Node 桥。

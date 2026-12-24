@@ -1,0 +1,4675 @@
+{
+  "version": "strict-v2/sub-store-2.44.2",
+  "cases": {
+    "cfg_http_basic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://example.com:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_http_auth_tls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "de63a83534da2a7e9646e81511ec5382e50eff684b5b17687b94f218a1cc0c80",
+          "canonical": "{\"config\":{\"password\":\"p:/#?\",\"port\":443,\"server\":\"2001:db8::1\",\"tls\":true,\"type\":\"http\",\"username\":\"a@b\"}}",
+          "config": {
+            "type": "http",
+            "server": "2001:db8::1",
+            "port": 443,
+            "username": "a@b",
+            "password": "p:/#?",
+            "tls": true
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "https://a%40b:p%3A%2F%23%3F@[2001:db8::1]/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_http_skip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_http_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_socks_empty": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "79107d9eb1b54dd8f16709df53d0ae81764d5cab0f1bd74965e7cb02dbdec327",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "socks://Og%3D%3D@example.com:1080#socks5 example.com:1080",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_socks_auth": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "817efb3285fb8236bbd3663a70c4cd35b2c2d834968ea99450bbcae5a5b9fef1",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "socks://dTpw@example.com:1080#socks5 example.com:1080",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_socks_tls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_ss_basic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "8ed2a51d5a6f5058a203395dd074ff01956b6cc4012c78d77edc2b43954838ab",
+          "canonical": "{\"config\":{\"cipher\":\"aes-256-gcm\",\"password\":\"p@ss:/\",\"port\":8388,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 8388,
+            "cipher": "aes-256-gcm",
+            "password": "p@ss:/"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "ss://YWVzLTI1Ni1nY206cEBzczov@example.com:8388?udp=1#ss%20example.com%3A8388",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_ss_v2ray": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_ss_obfs": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "d17435387142b6ef03e922af4fdecc0e40a0c5cdf69d95e3ab818baf7e7e21e3",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{\"mode\":\"tls\"},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {
+              "mode": "tls"
+            }
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "ss://YWVzLTEyOC1nY206cGFzcw==@example.com:443/?plugin=simple-obfs%3Bobfs%3Dtls&udp=1#ss%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_vmess_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "7494651346c0964ff233168e3316d7f47ed08917dd65d0d2d04395cf7fe16fe5",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "cipher": "auto",
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgZXhhbXBsZS5jb206NDQzIiwiYWRkIjoiZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOiIwIiwic2N5IjoiYXV0byIsIm5ldCI6IndzIiwidHlwZSI6IiIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIiwicGF0aCI6Ii93cyIsImhvc3QiOiJleGFtcGxlLmNvbSJ9",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_vmess_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a28d301ce7e7790c1dab87e42fd2d2ef4d3fc06beb43535d5a4e6070bb17df3d",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "cipher": "auto",
+            "tls": true,
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgZXhhbXBsZS5jb206NDQzIiwiYWRkIjoiZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOiIwIiwic2N5IjoiYXV0byIsIm5ldCI6ImdycGMiLCJ0eXBlIjoiZ3VuIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJwYXRoIjoic3ZjIn0=",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_vless_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_vless_reality": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "382da2e049295a55a936b34a26cfb5050cdbebad13b4b1d61920d576963fc1c0",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"flow\":\"xtls-rprx-vision\",\"network\":\"tcp\",\"port\":443,\"reality-opts\":{\"public-key\":\"pubkey\",\"short-id\":\"abcd\"},\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "flow": "xtls-rprx-vision",
+            "reality-opts": {
+              "public-key": "pubkey",
+              "short-id": "abcd"
+            },
+            "client-fingerprint": "chrome",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&type=tcp&packetEncoding=none&sni=example.com&fp=chrome&flow=xtls-rprx-vision&sid=abcd&pbk=pubkey#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_vless_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "27e99856ce2e009ad37b08114258931ca55ccf2eff27f085eef2edd681064a9b",
+          "canonical": "{\"config\":{\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=grpc&mode=gun&serviceName=svc&packetEncoding=none&sni=example.com#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_vless_xhttp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e95e377357ae6f621219f05e47ef78583dd22d29a0a7eb98fd26da2fcf7d6000",
+          "canonical": "{\"config\":{\"network\":\"xhttp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"xhttp-opts\":{\"host\":\"example.com\",\"mode\":\"auto\",\"path\":\"/x\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "xhttp",
+            "xhttp-opts": {
+              "path": "/x",
+              "host": "example.com",
+              "mode": "auto"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=xhttp&path=%2Fx&host=example.com&packetEncoding=none&sni=example.com&mode=auto#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_trojan_tcp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "be0da51c987d162390cd811044bab88659b901761b3550e6fee40f68c7d7edcc",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "skip-cert-verify": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&allowInsecure=1&type=tcp&alpn=h2%2Chttp%2F1.1#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_trojan_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e920f02f3d3fb7ca39d3bbc0ea2668d159285c94c2a169be5ec73ea7d6d3e2a3",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"network\":\"ws\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "client-fingerprint": "chrome"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&type=ws&path=%2Fws&host=example.com&fp=chrome#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_trojan_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "64e6a55628e017bfec11d595dba76a3d580ed40a21c9bfd171cda8f0a4dae42c",
+          "canonical": "{\"config\":{\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            }
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&type=grpc&serviceName=svc&mode=gun#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_hysteria1": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "eee9c2e3586e15908ea292cc35c273e3e909a42a2d8687519ef8ca46a7c1c894",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"down\":\"50 Mbps\",\"obfs\":\"xplus\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"hysteria\",\"up\":\"10 Mbps\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "sni": "example.com",
+            "up": "10 Mbps",
+            "down": "50 Mbps",
+            "obfs": "xplus",
+            "protocol": "udp",
+            "skip-cert-verify": true
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria://example.com:443?auth=auth&peer=example.com&upmbps=10 Mbps&downmbps=50 Mbps&obfsParam=xplus&protocol=udp&insecure=1&udp=true#hysteria%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_hysteria2": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_tuic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "33bb63699a85ec39e33540b6e648ed7555256b90d4b927c3f0e16271e0e35862",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"bbr\",\"password\":\"pass\",\"port\":443,\"reduce-rtt\":true,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "password": "pass",
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "bbr",
+            "udp-relay-mode": "native",
+            "reduce-rtt": true,
+            "skip-cert-verify": true,
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3&congestion_control=bbr&udp_relay_mode=native&reduce_rtt=1&allow_insecure=1&udp=true#tuic%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "cfg_anytls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_wireguard": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_snell": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_ssh_pw": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "cfg_ssh_key": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "uri_vless_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "87103b3894e1ab2e8a271195e8b6a6da41e2d3f0b730a0c716dfa165fe8d704c",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"client-fingerprint\":\"chrome\",\"encryption\":\"none\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "client-fingerprint": "chrome",
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "network": "ws",
+            "ws-opts": {
+              "headers": {
+                "Host": "example.com"
+              },
+              "path": "/ws"
+            },
+            "encryption": "none",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&security=tls&sni=example.com&type=ws&host=example.com&path=%2Fws&alpn=h2%2Chttp%2F1.1&fp=chrome&flow=&packetEncoding=xudp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&security=tls&sni=example.com&type=ws&host=example.com&path=%2Fws&alpn=h2%2Chttp%2F1.1&fp=chrome&flow=&packetEncoding=xudp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vless_reality": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "382da2e049295a55a936b34a26cfb5050cdbebad13b4b1d61920d576963fc1c0",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"flow\":\"xtls-rprx-vision\",\"network\":\"tcp\",\"port\":443,\"reality-opts\":{\"public-key\":\"pubkey\",\"short-id\":\"abcd\"},\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "flow": "xtls-rprx-vision",
+            "client-fingerprint": "chrome",
+            "reality-opts": {
+              "public-key": "pubkey",
+              "short-id": "abcd"
+            },
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&sni=example.com&fp=chrome&pbk=pubkey&sid=abcd&type=tcp&flow=xtls-rprx-vision#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&sni=example.com&fp=chrome&pbk=pubkey&sid=abcd&type=tcp&flow=xtls-rprx-vision#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vless_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "27e99856ce2e009ad37b08114258931ca55ccf2eff27f085eef2edd681064a9b",
+          "canonical": "{\"config\":{\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=grpc&serviceName=svc&mode=gun#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=grpc&serviceName=svc&mode=gun#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vless_xhttp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e95e377357ae6f621219f05e47ef78583dd22d29a0a7eb98fd26da2fcf7d6000",
+          "canonical": "{\"config\":{\"network\":\"xhttp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"xhttp-opts\":{\"host\":\"example.com\",\"mode\":\"auto\",\"path\":\"/x\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "xhttp",
+            "xhttp-opts": {
+              "host": "example.com",
+              "path": "/x",
+              "mode": "auto"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=xhttp&path=%2Fx&host=example.com&mode=auto#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=xhttp&path=%2Fx&host=example.com&mode=auto#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vless_tcp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "fddb815103f3e7da1c6c07f4001d973c476f1279be29d7945b9616df809b027f",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": false,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=none&type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=none&type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vmess_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "7494651346c0964ff233168e3316d7f47ed08917dd65d0d2d04395cf7fe16fe5",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vmess_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a28d301ce7e7790c1dab87e42fd2d2ef4d3fc06beb43535d5a4e6070bb17df3d",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6IiIsImhvc3QiOiIiLCJwYXRoIjoic3ZjIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6IiIsImhvc3QiOiIiLCJwYXRoIjoic3ZjIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vmess_tcp_aid_str": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "327f27e101955b05716635811a062713d70cf0ab22cba2dde9d26852a1f9deac",
+          "canonical": "{\"config\":{\"alterId\":64,\"cipher\":\"aes-128-gcm\",\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 64,
+            "tls": false,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiNjQiLCJzY3kiOiJhZXMtMTI4LWdjbSIsIm5ldCI6InRjcCIsInR5cGUiOiIiLCJob3N0IjoiIiwicGF0aCI6IiIsInRscyI6IiIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiNjQiLCJzY3kiOiJhZXMtMTI4LWdjbSIsIm5ldCI6InRjcCIsInR5cGUiOiIiLCJob3N0IjoiIiwicGF0aCI6IiIsInRscyI6IiIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_vmess_legacy_aid": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "bc4fe87e06db3a250568f1a6786d1cc21f2f9dd8f7527c5ab0b6ccb8ca22b0b2",
+          "canonical": "{\"config\":{\"alterId\":2,\"cipher\":\"auto\",\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 2,
+            "tls": false,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJhZGQiOiJleGFtcGxlLmNvbSIsInBvcnQiOjQ0MywiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOjIsInNjeSI6ImF1dG8iLCJuZXQiOiJ0Y3AiLCJ0bHMiOiIifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJhZGQiOiJleGFtcGxlLmNvbSIsInBvcnQiOjQ0MywiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOjIsInNjeSI6ImF1dG8iLCJuZXQiOiJ0Y3AiLCJ0bHMiOiIifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_trojan_ws": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e920f02f3d3fb7ca39d3bbc0ea2668d159285c94c2a169be5ec73ea7d6d3e2a3",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"network\":\"ws\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "client-fingerprint": "chrome",
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            }
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com&type=ws&host=example.com&path=%2Fws&fp=chrome#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com&type=ws&host=example.com&path=%2Fws&fp=chrome#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_trojan_grpc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "64e6a55628e017bfec11d595dba76a3d580ed40a21c9bfd171cda8f0a4dae42c",
+          "canonical": "{\"config\":{\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            }
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com&type=grpc&serviceName=svc#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com&type=grpc&serviceName=svc#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_trojan_insecure": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "752c6d78a9d385ef55952d77f8a871bc60a9f94fc10e68c62cae3ae0826f4746",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "skip-cert-verify": true,
+            "sni": "example.com",
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com&allowInsecure=1#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com&allowInsecure=1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_ss_modern": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "7cd3687f6d41bb8c3382ccb26184bbded85b14291f0d29b0056c5cd058f041ed",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"port\":8388,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 8388,
+            "cipher": "aes-128-gcm",
+            "password": "pass"
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_ss_plugin": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "9b5353784c13820964b642325eb7bfb66b8e0cd52e00e4d33f7e7838f3d83851",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"v2ray-plugin\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"websocket\",\"path\":\"/p\",\"skip-cert-verify\":false,\"tls\":true},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "v2ray-plugin",
+            "plugin-opts": {
+              "mode": "websocket",
+              "host": "example.com",
+              "path": "/p",
+              "tls": true,
+              "skip-cert-verify": false
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dexample.com%3Bpath%3D%2Fp%3Btls#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dexample.com%3Bpath%3D%2Fp%3Btls#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_ss_plugin_obfs": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "da6bc0a320491b798848586897506b0bf57b539f39a4f0da189bc96d68fd764c",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"http\"},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {
+              "mode": "http",
+              "host": "example.com"
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dexample.com#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dexample.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_ss_legacy": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "6ca1916eb61f83ca23c0a66b5e1786e89fcadd08d5a92d8fa81d482d45faa5e0",
+          "canonical": "{\"config\":{\"cipher\":\"aes-256-gcm\",\"password\":\"pw\",\"port\":8388,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 8388,
+            "cipher": "aes-256-gcm",
+            "password": "pw"
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTI1Ni1nY206cHdAZXhhbXBsZS5jb206ODM4OA==#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTI1Ni1nY206cHdAZXhhbXBsZS5jb206ODM4OA==#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_ss_ipv6": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "23f77704119b24a1ac5a68a257490711b4db3d8bf05dd2380a846596497d284f",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pw\",\"port\":8388,\"server\":\"2001:db8::1\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "2001:db8::1",
+            "port": 8388,
+            "cipher": "aes-128-gcm",
+            "password": "pw"
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cHc=@[2001:db8::1]:8388#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cHc=@[2001:db8::1]:8388#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_hy2": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e9a3c1e74598d8b62be6ad5d50a78be52ded394f9436a5aa4e6fb2c814864f81",
+          "canonical": "{\"config\":{\"obfs\":\"salamander\",\"obfs-password\":\"obfs\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "obfs": "salamander",
+            "obfs-password": "obfs",
+            "skip-cert-verify": true,
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs&insecure=1&alpn=h3#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs&insecure=1&alpn=h3#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_hy2_short": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c711d8c2ea8d9b3bfa4ae4397211ed2f6681bd41d998a456622eee0dc97d7715",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"2001:db8::1\",\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "2001:db8::1",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hy2://pass@2001:db8::1:443?sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "hy2://pass@2001:db8::1:443?sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_hysteria1": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e15b5546fa50f2089b0ea6eb7e4e82f1aae00bf6618e5640a9e29442aab192bd",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"down\":\"50\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"hysteria\",\"up\":\"10\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "up": "10",
+            "down": "50",
+            "skip-cert-verify": true,
+            "sni": "example.com",
+            "protocol": "udp"
+          },
+          "name": "",
+          "rawLink": "hysteria://example.com:443?auth=auth&peer=example.com&obfs=xplus&upmbps=10&downmbps=50&insecure=1#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria://example.com:443?auth=auth&peer=example.com&obfs=xplus&upmbps=10&downmbps=50&insecure=1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_tuic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "fd86c0170460eb6f5f549e467f846bf8414b98274f86fd623965cda53abc8ce8",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"bbr\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "bbr",
+            "udp-relay-mode": "native",
+            "skip-cert-verify": true,
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3&congestion_control=bbr&udp_relay_mode=native&allow_insecure=1#n",
+          "generatedLink": "",
+          "originalEvidence": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3&congestion_control=bbr&udp_relay_mode=native&allow_insecure=1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_anytls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "0589de1701507e42de925bcaa876da9995ced4f25af87333cfe9b1e7b5cb0e82",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"anytls\"}}",
+          "config": {
+            "type": "anytls",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "password": "pass"
+          },
+          "name": "",
+          "rawLink": "anytls://pass@example.com:443?sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "anytls://pass@example.com:443?sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_http": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "3a8655ccb861fc5878427fc25ecf7a986a1ec65681a3e80b2bb5f16bb4d51183",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":8080,\"server\":\"example.com\",\"type\":\"http\",\"username\":\"u\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "http://u:p@example.com:8080/#n",
+          "generatedLink": "",
+          "originalEvidence": "http://u:p@example.com:8080/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_http_default": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "8583fc77c3be51a226f3f1798cbb4d0525644e4c824a0e061f93f844d9091c9a",
+          "canonical": "{\"config\":{\"port\":80,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 80
+          },
+          "name": "",
+          "rawLink": "http://example.com/#n",
+          "generatedLink": "",
+          "originalEvidence": "http://example.com/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_https": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "4639f4a3ff8a0b73e77209719bd1f111725413b2181ed6695dc118cc971d2389",
+          "canonical": "{\"config\":{\"password\":\"p:/#?\",\"port\":443,\"server\":\"2001:db8::1\",\"tls\":true,\"type\":\"http\",\"username\":\"u@b\"}}",
+          "config": {
+            "type": "http",
+            "server": "2001:db8::1",
+            "port": 443,
+            "tls": true,
+            "username": "u@b",
+            "password": "p:/#?"
+          },
+          "name": "",
+          "rawLink": "https://u%40b:p%3A%2F%23%3F@[2001:db8::1]:443/#n",
+          "generatedLink": "",
+          "originalEvidence": "https://u%40b:p%3A%2F%23%3F@[2001:db8::1]:443/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_https_default": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "44369ba3811e55890036ad6e749fe0a44ea3b3b2323342e320f32baa126962ed",
+          "canonical": "{\"config\":{\"port\":443,\"server\":\"example.com\",\"tls\":true,\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 443,
+            "tls": true
+          },
+          "name": "",
+          "rawLink": "https://example.com/#n",
+          "generatedLink": "",
+          "originalEvidence": "https://example.com/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_socks": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "817efb3285fb8236bbd3663a70c4cd35b2c2d834968ea99450bbcae5a5b9fef1",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks://dTpw@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks://dTpw@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "uri_socks5_userpass": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2980fd82e4dfbf5cdd02a1251674fc3911860c9770257e4a77fb6597dd8f8624",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"tls\":false,\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks5://u:p@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u:p@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "text_yaml_basic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "cac1380412c0350f606c42faf47ca7c4cf76a633ee6bc62ff2250d88e68fc402",
+          "canonical": "{\"config\":{\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fws&host=example.com&packetEncoding=none&sni=example.com#a",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "text_yaml_port_float": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://example.com:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "text_yaml_port_exp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://example.com:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "text_json_proxies": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://example.com:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 1,
+          "fingerprint": "be0da51c987d162390cd811044bab88659b901761b3550e6fee40f68c7d7edcc",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "skip-cert-verify": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&allowInsecure=1&type=tcp&alpn=h2%2Chttp%2F1.1#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 2
+    },
+    "text_base64_uris": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "7cd3687f6d41bb8c3382ccb26184bbded85b14291f0d29b0056c5cd058f041ed",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"port\":8388,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 8388,
+            "cipher": "aes-128-gcm",
+            "password": "pass"
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 1,
+          "fingerprint": "47580ce13cec8531c75c677d511d09678a758ed799303af4aa959cc2f8b2835e",
+          "canonical": "{\"config\":{\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=ws&path=%2Fws#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=ws&path=%2Fws#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [
+        {
+          "index": 2,
+          "code": "invalid"
+        }
+      ],
+      "total": 3
+    },
+    "text_base64_nopad": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "8583fc77c3be51a226f3f1798cbb4d0525644e4c824a0e061f93f844d9091c9a",
+          "canonical": "{\"config\":{\"port\":80,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 80
+          },
+          "name": "",
+          "rawLink": "http://example.com/#n",
+          "generatedLink": "",
+          "originalEvidence": "http://example.com/#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 1,
+          "fingerprint": "2980fd82e4dfbf5cdd02a1251674fc3911860c9770257e4a77fb6597dd8f8624",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"tls\":false,\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks5://u:p@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u:p@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 2
+    },
+    "text_base64_urlsafe": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "55e3aa893a11ef7cb66f1ee2ea259e20187558341b85ddd60184501ff3ed0187",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "text_comments_crlf": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "7cd3687f6d41bb8c3382ccb26184bbded85b14291f0d29b0056c5cd058f041ed",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"port\":8388,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 8388,
+            "cipher": "aes-128-gcm",
+            "password": "pass"
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:8388#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [
+        {
+          "index": 1,
+          "code": "invalid"
+        }
+      ],
+      "total": 2
+    },
+    "text_yaml_scalar": {
+      "error": "invalid"
+    },
+    "text_yaml_list": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        },
+        {
+          "index": 1,
+          "code": "invalid"
+        }
+      ],
+      "total": 2
+    },
+    "text_yaml_anchor_limit": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "text_blank": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [],
+      "total": 0
+    },
+    "text_one_bad_base64": {
+      "error": "invalid"
+    },
+    "text_base64_no_scheme": {
+      "error": "invalid"
+    },
+    "text_fragments_unicode": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "55e3aa893a11ef7cb66f1ee2ea259e20187558341b85ddd60184501ff3ed0187",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com#节点😀",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com#节点😀",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_tls_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "72013a514fad17569e61a5b9327cd496821093175d95ea02fcfc5f4e8ca00efb",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"192.0.2.1\",\"tls\":true,\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080,
+            "tls": true
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "https://192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_tls_domain": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_http_user_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c04854618e84233fd3002c412495511d2bee5e5b01732416bc1f5d4571e4d669",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"192.0.2.1\",\"type\":\"http\",\"username\":\"u\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080,
+            "username": "u"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://u@192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_pass_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "6ebd79201dfa91b3771e461abec2c726fcfe6155b96bc4b5853ea60e1529745c",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":8080,\"server\":\"192.0.2.1\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080,
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://:p@192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_port_float": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2bd7cfe3996b3b7a98a63410f4e6f6dcd69be57b72b9f672607dce7c06281af9",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"192.0.2.1\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_port_exp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2bd7cfe3996b3b7a98a63410f4e6f6dcd69be57b72b9f672607dce7c06281af9",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"192.0.2.1\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_http_port_str": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_http_port_zero": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "incomplete"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_http_port_large": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "incomplete"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_socks_ip_tls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_socks_plain_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "3e101dd943644b72b2fb0e4dde21ad2c6ea40c8f83e19ac0b120d5da245a0c57",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"192.0.2.1\",\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "192.0.2.1",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "socks://Og%3D%3D@192.0.2.1:1080#socks5 192.0.2.1:1080",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_ss_v2_full": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "9b5353784c13820964b642325eb7bfb66b8e0cd52e00e4d33f7e7838f3d83851",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"v2ray-plugin\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"websocket\",\"path\":\"/p\",\"skip-cert-verify\":false,\"tls\":true},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "v2ray-plugin",
+            "plugin-opts": {
+              "mode": "websocket",
+              "host": "example.com",
+              "path": "/p",
+              "tls": true,
+              "skip-cert-verify": false
+            }
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "ss://YWVzLTEyOC1nY206cGFzcw==@example.com:443/?plugin=v2ray-plugin%3Bobfs%3Dwebsocket%3Bmode%3Dwebsocket%3Bobfs-host%3Dexample.com%3Bhost%3Dexample.com%3Bpath%3D%2Fp%3Btls&udp=1#ss%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_ss_v2_no_skip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_ss_v2_no_tls_full": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_ss_obfs_host": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "da6bc0a320491b798848586897506b0bf57b539f39a4f0da189bc96d68fd764c",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"http\"},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {
+              "mode": "http",
+              "host": "example.com"
+            }
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "ss://YWVzLTEyOC1nY206cGFzcw==@example.com:443/?plugin=simple-obfs%3Bobfs%3Dhttp%3Bobfs-host%3Dexample.com&udp=1#ss%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vmess_tls_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "26e6e71e27bd135f542d04f9a1007734dbc2a4ca6eb0ef58eb093482edd40de6",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"tcp\",\"port\":443,\"server\":\"192.0.2.1\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "cipher": "auto",
+            "alterId": 0,
+            "tls": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgMTkyLjAuMi4xOjQ0MyIsImFkZCI6IjE5Mi4wLjIuMSIsInBvcnQiOiI0NDMiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsImFpZCI6IjAiLCJzY3kiOiJhdXRvIiwibmV0IjoidGNwIiwidHlwZSI6IiIsInRscyI6InRscyJ9",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vmess_tls_nosni_domain": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c19ece87dddcffef37369a22788b8e09ac5e0d95e9dcb31e67cb3d418836833e",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "cipher": "auto",
+            "alterId": 0,
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgZXhhbXBsZS5jb206NDQzIiwiYWRkIjoiZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOiIwIiwic2N5IjoiYXV0byIsIm5ldCI6InRjcCIsInR5cGUiOiIiLCJ0bHMiOiJ0bHMiLCJzbmkiOiJleGFtcGxlLmNvbSJ9",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vmess_tls_false_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_vmess_ws_headers_empty": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "accb95d25f65469e997c721b619c2b71b9ee2fc43425f968af54d4bfc1e8d21d",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "cipher": "auto",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {}
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgZXhhbXBsZS5jb206NDQzIiwiYWRkIjoiZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOiIwIiwic2N5IjoiYXV0byIsIm5ldCI6IndzIiwidHlwZSI6IiIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIiwicGF0aCI6Ii93cyJ9",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vmess_ws_no_headers": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_vless_tls_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "4883d143ed1c48340972d3eb8779937f470fa0b34bbdd4945abc710cf6394451",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"192.0.2.1\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443?security=tls&type=tcp&packetEncoding=none#vless%20192.0.2.1%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vless_tls_domain": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&packetEncoding=none&sni=example.com#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vless_packet_xudp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&packetEncoding=xudp&sni=example.com#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_vless_packet_none": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_vless_ws_headers_empty": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_trojan_no_sni_domain": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "55e3aa893a11ef7cb66f1ee2ea259e20187558341b85ddd60184501ff3ed0187",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "network": "tcp",
+            "sni": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&type=tcp#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_trojan_no_sni_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_trojan_tls_true": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_hysteria_no_protocol": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_hysteria_domain_min": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "8172e25229c700665ad160c5c9831c2efc7bbaf1fea27d6a3099e2681cbd507d",
+          "canonical": "{\"config\":{\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"hysteria\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "protocol": "udp",
+            "sni": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria://example.com:443?protocol=udp&udp=true&peer=example.com#hysteria%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_hy2_tfo_false": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0a26e0beee4c45474bf7904d30fc4b3092232aaf3e9d90083f1f6446e5aa8b7",
+          "canonical": "{\"config\":{\"obfs\":\"salamander\",\"obfs-password\":\"op\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": false,
+            "obfs": "salamander",
+            "obfs-password": "op"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria2://pass@example.com:443?obfs=salamander&obfs-password=op&sni=example.com#hysteria2%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_hy2_tfo_true": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c16cb4ef1d646ea72edeae33e786f81e5c5fb2cb2928a81e99ea6e9e37ea33e3",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"tfo\":true,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": true
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria2://pass@example.com:443?sni=example.com&fastopen=1#hysteria2%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_hy2_no_tfo": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_hy2_ip_tfo_false": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "60f616d7475cb18df45239ddced727bdd376c2e0c140b280aa56a5286219cc55",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"192.0.2.1\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "192.0.2.1",
+            "port": 443,
+            "password": "pass",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria2://pass@192.0.2.1:443?#hysteria2%20192.0.2.1%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_tuic_alpn2": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_tuic_disable_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "f235c79f4f80a609ef7c71af45a7195e2c447332ee259411e4a5d4962e73ecba",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"cubic\",\"disable-sni\":true,\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "password": "pass",
+            "disable-sni": true,
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?disable_sni=1&udp=true&sni=example.com&alpn=h3&congestion_control=cubic&udp_relay_mode=native#tuic%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_tuic_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "961d119948dba8bf189d62cbb7f61940db091606f58997e8509e7f977f3825c9",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"cubic\",\"password\":\"pass\",\"port\":443,\"server\":\"192.0.2.1\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "password": "pass",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "tuic://11111111-1111-4111-8111-111111111111:pass@192.0.2.1:443?udp=true&alpn=h3&congestion_control=cubic&udp_relay_mode=native#tuic%20192.0.2.1%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_anytls_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_unknown_type": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_private_nested": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unsupported"
+        }
+      ],
+      "total": 1
+    },
+    "extra_cfg_name_unicode": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&packetEncoding=none&sni=example.com#%E8%8A%82%E7%82%B9%F0%9F%98%80",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_port_float_vless": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&packetEncoding=none&sni=example.com#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_cfg_port_string_vless": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_item_name": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "55e3aa893a11ef7cb66f1ee2ea259e20187558341b85ddd60184501ff3ed0187",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "network": "tcp",
+            "sni": "example.com"
+          },
+          "name": "Top Name",
+          "rawLink": "",
+          "generatedLink": "trojan://pass@example.com:443?sni=example.com&type=tcp#trojan%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_conflict": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&packetEncoding=none&sni=example.com#vless%20example.com%3A443",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&type=tcp#n",
+          "linkStatus": "generated_verified",
+          "conflict": true
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks5_user_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "bef0172a5d7b6f3475df9f864b78ceeae27f8c7bab8e6efee846a9a5b6dbf520",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"dTpw@example.com\",\"tls\":false,\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "dTpw@example.com",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "socks5://dTpw@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://dTpw@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks5_u_pct": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "8cfed121164d989b0354979a0fcebf14af058f9d8c8427597d9c81183c2c7c64",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"u%40b@example.com\",\"tls\":false,\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "u%40b@example.com",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "socks5://u%40b@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u%40b@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks_u": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "79107d9eb1b54dd8f16709df53d0ae81764d5cab0f1bd74965e7cb02dbdec327",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "socks://u@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks://u@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks5_u_ipv6": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "3c71505be6c4dd45734d5ba31a3a777f0b5d2fbb292d5f801e71f76a835d278c",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"u@[2001:db8::1\",\"tls\":false,\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "u@[2001:db8::1",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "socks5://u@[2001:db8::1]:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u@[2001:db8::1]:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks5_up_ipv6": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "07668ce92b1c2e8e946797d821e28cb00607becf656c0939a9ddfafc9041200f",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"2001:db8::1\",\"tls\":false,\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "2001:db8::1",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks5://u:p@[2001:db8::1]:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u:p@[2001:db8::1]:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks_b64pct": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "817efb3285fb8236bbd3663a70c4cd35b2c2d834968ea99450bbcae5a5b9fef1",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks://dTpw%3D%3D@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks://dTpw%3D%3D@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_socks_noport": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_socks5_noport": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_socks5_query": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2980fd82e4dfbf5cdd02a1251674fc3911860c9770257e4a77fb6597dd8f8624",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":1080,\"server\":\"example.com\",\"tls\":false,\"type\":\"socks5\",\"username\":\"u\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "example.com",
+            "port": 1080,
+            "username": "u",
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "socks5://u:p@example.com:1080?tls=1#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u:p@example.com:1080?tls=1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_http_user_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "6903562c2c1581b9694c14f596fbfb01b629167a411e77f3bbaf9f0a6995c84a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\",\"username\":\"u\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080,
+            "username": "u"
+          },
+          "name": "",
+          "rawLink": "http://u@example.com:8080/#n",
+          "generatedLink": "",
+          "originalEvidence": "http://u@example.com:8080/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_http_pass_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "501d3db0dab8dc0ac88dab5ff025d5c7c0cf175361198fdb62f679f0df74b318",
+          "canonical": "{\"config\":{\"password\":\"p\",\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080,
+            "password": "p"
+          },
+          "name": "",
+          "rawLink": "http://:p@example.com:8080/#n",
+          "generatedLink": "",
+          "originalEvidence": "http://:p@example.com:8080/#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_http_query": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_http_path": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_vless_none": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "fddb815103f3e7da1c6c07f4001d973c476f1279be29d7945b9616df809b027f",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": false,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=none&type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=none&type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_xtls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "146652a2194dfc7001b6488634583b7f104e010ca4cb4647c3cba3b95a871a96",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=xtls&type=tcp&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=xtls&type=tcp&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_encryption_abc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "79870c9d8c0b89c0f58b9b7a2a5e6d559b7ac523856e745d7a678c77cd27971e",
+          "canonical": "{\"config\":{\"encryption\":\"abc\",\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": false,
+            "network": "tcp",
+            "encryption": "abc"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=abc&security=none&type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=abc&security=none&type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_tls_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "4883d143ed1c48340972d3eb8779937f470fa0b34bbdd4945abc710cf6394451",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"192.0.2.1\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443?security=tls&type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443?security=tls&type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_grpc_nosvc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "42b9bbef4c74d7208b10bb6eda28e9f3d707e938caf8b83bf95e76c7972454f9",
+          "canonical": "{\"config\":{\"grpc-opts\":{},\"network\":\"grpc\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "grpc",
+            "grpc-opts": {},
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=grpc&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=grpc&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_xhttp_nomode": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "d26cbfd248a121e11b1b62db5636d517b0917d29459a71579a759c6bd8d37ab2",
+          "canonical": "{\"config\":{\"network\":\"xhttp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"xhttp-opts\":{\"host\":\"example.com\",\"path\":\"/x\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "xhttp",
+            "xhttp-opts": {
+              "host": "example.com",
+              "path": "/x"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=xhttp&path=%2Fx&host=example.com&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=xhttp&path=%2Fx&host=example.com&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_reality_nofp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "1efaf836bf75b80083ff4235fb32375bc2807f878711bcf1fffdb877da8114ee",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"network\":\"tcp\",\"port\":443,\"reality-opts\":{\"public-key\":\"pubkey\"},\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "client-fingerprint": "chrome",
+            "reality-opts": {
+              "public-key": "pubkey"
+            },
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&sni=example.com&pbk=pubkey&type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&sni=example.com&pbk=pubkey&type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vless_ws_nohost": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "47580ce13cec8531c75c677d511d09678a758ed799303af4aa959cc2f8b2835e",
+          "canonical": "{\"config\":{\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws"
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fws&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fws&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vmess_ws_nohost": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "accb95d25f65469e997c721b619c2b71b9ee2fc43425f968af54d4bfc1e8d21d",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {}
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiIiwicGF0aCI6Ii93cyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiIiwicGF0aCI6Ii93cyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vmess_grpc_nopath": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c19ece87dddcffef37369a22788b8e09ac5e0d95e9dcb31e67cb3d418836833e",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"tcp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "tcp",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6IiIsImhvc3QiOiIiLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6IiIsImhvc3QiOiIiLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vmess_tls_false_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "93a89519976c136cdecce24ea48324f8bf0de68a0ef0056916b7f78643c395c8",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"tls\":false,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": false,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            }
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoiIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoiIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vmess_allow_insecure": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "60e5f4576de8129916b736f582b0138bdc2199dbfdeaf65b50e111f1510dfd8d",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"skip-cert-verify\":true,\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "skip-cert-verify": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJhbGxvd0luc2VjdXJlIjp0cnVlfQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJhbGxvd0luc2VjdXJlIjp0cnVlfQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_vmess_alpn": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "d8125ded2225e8b33be2919b265001fbb1c073a91b918234bd9dc7af05731164",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJhbHBuIjoiaDIsaHR0cC8xLjEifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJhbHBuIjoiaDIsaHR0cC8xLjEifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_trojan_nosni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "55e3aa893a11ef7cb66f1ee2ea259e20187558341b85ddd60184501ff3ed0187",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_trojan_alpn": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "ad93a0b82239973f7ad57e8b4c0227cc64730e2f6cc80870d6bacf4d95506254",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?type=tcp&alpn=h2%2Chttp%2F1.1#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?type=tcp&alpn=h2%2Chttp%2F1.1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_trojan_grpc_nosvc": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "3a6902e9bbbf7f4a792ff0eb6dd3677a888bc145d450154c7a1887e5fc1bea46",
+          "canonical": "{\"config\":{\"grpc-opts\":{},\"network\":\"grpc\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "grpc",
+            "grpc-opts": {}
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?type=grpc&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?type=grpc&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_v2_min": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "e45d580d3769e69cb54112241c9eb62114f7f3e6356be18e8e4469f3293852f7",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"v2ray-plugin\",\"plugin-opts\":{\"mode\":\"websocket\",\"skip-cert-verify\":false},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "v2ray-plugin",
+            "plugin-opts": {
+              "mode": "websocket",
+              "skip-cert-verify": false
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_obfs_plain": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "075efef90e4f9fc0b0051085a31f77c99d59eb2744bc6ff4069334ebee062e24",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{\"mode\":\"http\"},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {
+              "mode": "http"
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_obfs_bare": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c640be41fa7eea3752ad11af1d4907f6f3b5079a1a05c49cf7d02afb9cc83d2f",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {}
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=simple-obfs#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=simple-obfs#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_unknown": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_v2_quic": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_ss_plugin_v2_notls": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "66afddd1eb484e70dc1ec3288f008a46ffd387bcc527bffff0c075ba04584d73",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"v2ray-plugin\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"websocket\",\"path\":\"/p\",\"skip-cert-verify\":false},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "v2ray-plugin",
+            "plugin-opts": {
+              "mode": "websocket",
+              "host": "example.com",
+              "path": "/p",
+              "skip-cert-verify": false
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dexample.com%3Bpath%3D%2Fp#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dexample.com%3Bpath%3D%2Fp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hy2_ipv6_bracket": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c711d8c2ea8d9b3bfa4ae4397211ed2f6681bd41d998a456622eee0dc97d7715",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"2001:db8::1\",\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "2001:db8::1",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@[2001:db8::1]:443?sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@[2001:db8::1]:443?sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hy2_tfo": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c16cb4ef1d646ea72edeae33e786f81e5c5fb2cb2928a81e99ea6e9e37ea33e3",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"tfo\":true,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": true
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@example.com:443?sni=example.com&fastopen=1#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@example.com:443?sni=example.com&fastopen=1#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hy2_mport": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "1a1b6f4d08f342f692a709924bce9407146fb723bef2bbf67827c41de75b4275",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"ports\":\"20000-30000\",\"server\":\"example.com\",\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "ports": "20000-30000",
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@example.com:443?sni=example.com&mport=20000-30000#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@example.com:443?sni=example.com&mport=20000-30000#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hy2_no_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a37b34df99349cae736f5b7d2cd99a601006c63e0504a8b8890b9089fc2443cf",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@example.com:443#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@example.com:443#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hysteria1_peer_only": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2feec4b3e604da81c33f4d8f0d0e2eaeed502671e5b4b2f1701bdcd6a428dfe8",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"down\":\"50\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"hysteria\",\"up\":\"10\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "up": "10",
+            "down": "50",
+            "sni": "example.com",
+            "protocol": "udp"
+          },
+          "name": "",
+          "rawLink": "hysteria://example.com:443?auth=auth&peer=example.com&upmbps=10&downmbps=50#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria://example.com:443?auth=auth&peer=example.com&upmbps=10&downmbps=50#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hysteria1_obfsparam": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "5ba1f14aaa1d5d34e80ffbdeaeea2e951b1f5b16a6b68b3d600bb34098f70a07",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"obfs\":\"xplus\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"hysteria\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "sni": "example.com",
+            "obfs": "xplus",
+            "protocol": "udp"
+          },
+          "name": "",
+          "rawLink": "hysteria://example.com:443?auth=auth&sni=example.com&obfsParam=xplus&protocol=udp#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria://example.com:443?auth=auth&sni=example.com&obfsParam=xplus&protocol=udp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_hysteria1_no_protocol": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "c6ca15edbde4bd4ced7edb7eb4192159f4950bc6d65d1a03a0bb50335f67ec96",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"hysteria\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "sni": "example.com",
+            "protocol": "udp"
+          },
+          "name": "",
+          "rawLink": "hysteria://example.com:443?auth=auth&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria://example.com:443?auth=auth&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_tuic_reduce_disable": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a18cd50d81f2834759060126a0d8b78682ed99735bcfafea1c0df7fc7c7aa75d",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"cubic\",\"disable-sni\":true,\"password\":\"pass\",\"port\":443,\"reduce-rtt\":true,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "reduce-rtt": true,
+            "disable-sni": true,
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?reduce_rtt=1&disable_sni=1&sni=example.com#n",
+          "generatedLink": "",
+          "originalEvidence": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?reduce_rtt=1&disable_sni=1&sni=example.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_tuic_alpn2": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "2f023ff911fd32fb39120693f5e77fa3c0e9ff0b93a513d3f1e2665c98f007dc",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\",\"h2\"],\"congestion-controller\":\"cubic\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "sni": "example.com",
+            "alpn": [
+              "h3",
+              "h2"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3%2Ch2#n",
+          "generatedLink": "",
+          "originalEvidence": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3%2Ch2#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_tuic_no_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "f5d4cd59b4273cdfdaa620338d35551284cf179bce2d45bbfda00cb04dd400d8",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"cubic\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443#n",
+          "generatedLink": "",
+          "originalEvidence": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_anytls_fp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0229ba29334e509ef288a2d61e7557c5159a12337150c6fa88d8633c1d75e16",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"fp\":\"chrome\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"anytls\"}}",
+          "config": {
+            "type": "anytls",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "client-fingerprint": "chrome",
+            "password": "pass",
+            "fp": "chrome"
+          },
+          "name": "",
+          "rawLink": "anytls://pass@example.com:443?sni=example.com&fp=chrome#n",
+          "generatedLink": "",
+          "originalEvidence": "anytls://pass@example.com:443?sni=example.com&fp=chrome#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_anytls_no_sni": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "0589de1701507e42de925bcaa876da9995ced4f25af87333cfe9b1e7b5cb0e82",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"anytls\"}}",
+          "config": {
+            "type": "anytls",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "password": "pass"
+          },
+          "name": "",
+          "rawLink": "anytls://pass@example.com:443#n",
+          "generatedLink": "",
+          "originalEvidence": "anytls://pass@example.com:443#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_uri_unsupported_ssr": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_unsupported_foo": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "invalid"
+        }
+      ],
+      "total": 1
+    },
+    "extra_uri_unsupported_wireguard": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "incomplete"
+        }
+      ],
+      "total": 1
+    },
+    "extra_text_yaml_port_string": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_text_yaml_bool_tls_true": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "4883d143ed1c48340972d3eb8779937f470fa0b34bbdd4945abc710cf6394451",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"port\":443,\"server\":\"192.0.2.1\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443?security=tls&type=tcp&packetEncoding=none#a",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra_text_yaml_unknown_key": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra_text_empty_text": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [],
+      "total": 0
+    },
+    "extra_text_empty_items": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [],
+      "total": 0
+    },
+    "extra2_cfg_vless_xhttp_fpflow": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "0e97a5e1f441b902eded91f47b28c20acb120beacb182ecea4e11c18835828e4",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"client-fingerprint\":\"chrome\",\"flow\":\"xtls-rprx-vision\",\"network\":\"xhttp\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"xhttp-opts\":{\"host\":\"example.com\",\"mode\":\"auto\",\"path\":\"/x\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "xhttp",
+            "flow": "xtls-rprx-vision",
+            "client-fingerprint": "chrome",
+            "xhttp-opts": {
+              "path": "/x",
+              "host": "example.com",
+              "mode": "auto"
+            },
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=xhttp&path=%2Fx&host=example.com&packetEncoding=none&alpn=h2%2Chttp%2F1.1&sni=example.com&fp=chrome&flow=xtls-rprx-vision&mode=auto#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_cfg_vless_reality_nofp": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "382da2e049295a55a936b34a26cfb5050cdbebad13b4b1d61920d576963fc1c0",
+          "canonical": "{\"config\":{\"client-fingerprint\":\"chrome\",\"flow\":\"xtls-rprx-vision\",\"network\":\"tcp\",\"port\":443,\"reality-opts\":{\"public-key\":\"pubkey\",\"short-id\":\"abcd\"},\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "network": "tcp",
+            "flow": "xtls-rprx-vision",
+            "reality-opts": {
+              "public-key": "pubkey",
+              "short-id": "abcd"
+            },
+            "client-fingerprint": "chrome",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&type=tcp&packetEncoding=none&sni=example.com&flow=xtls-rprx-vision&sid=abcd&pbk=pubkey#vless%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_cfg_tuic_version": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra2_cfg_ss_plugin_unknown_raw": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra2_cfg_trojan_tls_false": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [],
+      "rejected": [
+        {
+          "index": 0,
+          "code": "unrepresentable"
+        }
+      ],
+      "total": 1
+    },
+    "extra2_cfg_vmess_reality_noop": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "23d4d86a9a8e91a311e8771fde717c3291e4caeb3eb1077938837af5fbf008c9",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"192.0.2.1\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "192.0.2.1",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "cipher": "auto",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgMTkyLjAuMi4xOjQ0MyIsImFkZCI6IjE5Mi4wLjIuMSIsInBvcnQiOiI0NDMiLCJpZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsImFpZCI6IjAiLCJzY3kiOiJhdXRvIiwibmV0Ijoid3MiLCJ0eXBlIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiL3dzIiwiaG9zdCI6ImV4YW1wbGUuY29tIn0=",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_vmess_ws_emptypath": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "013c99f49a680d3c342c02744c3ee98487074f48935ad9be6d8e47b92fa836e9",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJ3cyIsInR5cGUiOiIiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_vmess_http": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "6a2370bdf025c9680e5581ab3419e899c338f117d5cd48c032b2720cc27e8aea",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"http-opts\":{\"headers\":{\"Host\":[\"example.com\"]},\"path\":[\"/\"]},\"network\":\"http\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "http",
+            "http-opts": {
+              "path": [
+                "/"
+              ],
+              "headers": {
+                "Host": [
+                  "example.com"
+                ]
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJodHRwIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiLyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJodHRwIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiLyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_vmess_grpc_type_http": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "6a2370bdf025c9680e5581ab3419e899c338f117d5cd48c032b2720cc27e8aea",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"http-opts\":{\"headers\":{\"Host\":[\"example.com\"]},\"path\":[\"/\"]},\"network\":\"http\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "http",
+            "http-opts": {
+              "path": [
+                "/"
+              ],
+              "headers": {
+                "Host": [
+                  "example.com"
+                ]
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJncnBjIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiIiwidGxzIjoidGxzIiwic25pIjoiZXhhbXBsZS5jb20ifQ==",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_wireguard_valid": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "530315c1e2710c76cfed321b17925dc6cbe5436e7626798c394d192e9dabb5c2",
+          "canonical": "{\"config\":{\"port\":51820,\"private-key\":\"priv\",\"public-key\":\"pub\",\"server\":\"example.com\",\"type\":\"wireguard\"}}",
+          "config": {
+            "type": "wireguard",
+            "server": "example.com",
+            "port": 51820,
+            "private-key": "priv",
+            "public-key": "pub"
+          },
+          "name": "",
+          "rawLink": "wireguard://priv@example.com:51820?public-key=pub#n",
+          "generatedLink": "",
+          "originalEvidence": "wireguard://priv@example.com:51820?public-key=pub#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_wireguard_valid2": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "530315c1e2710c76cfed321b17925dc6cbe5436e7626798c394d192e9dabb5c2",
+          "canonical": "{\"config\":{\"port\":51820,\"private-key\":\"priv\",\"public-key\":\"pub\",\"server\":\"example.com\",\"type\":\"wireguard\"}}",
+          "config": {
+            "type": "wireguard",
+            "server": "example.com",
+            "port": 51820,
+            "private-key": "priv",
+            "public-key": "pub"
+          },
+          "name": "",
+          "rawLink": "wireguard://priv@example.com:51820?publickey=pub#n",
+          "generatedLink": "",
+          "originalEvidence": "wireguard://priv@example.com:51820?publickey=pub#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_hy2_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "60f616d7475cb18df45239ddced727bdd376c2e0c140b280aa56a5286219cc55",
+          "canonical": "{\"config\":{\"password\":\"pass\",\"port\":443,\"server\":\"192.0.2.1\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "192.0.2.1",
+            "port": 443,
+            "password": "pass",
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@192.0.2.1:443#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@192.0.2.1:443#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_trojan_ip": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "ef9a9f9784166ed6e31111054e5d823c453d7db192e1ebc51ef36eddd3a1a588",
+          "canonical": "{\"config\":{\"network\":\"tcp\",\"password\":\"pass\",\"port\":443,\"server\":\"192.0.2.1\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "192.0.2.1",
+            "port": 443,
+            "network": "tcp"
+          },
+          "name": "",
+          "rawLink": "trojan://pass@192.0.2.1:443?type=tcp#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@192.0.2.1:443?type=tcp#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_tuic_reduce_zero": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "54e9570e3841175b99f07bbb4683b837aaee8481ac106af8bf8527e23d055107",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"cubic\",\"disable-sni\":false,\"password\":\"pass\",\"port\":443,\"reduce-rtt\":false,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "sni": "example.com",
+            "reduce-rtt": false,
+            "disable-sni": false,
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "cubic",
+            "udp-relay-mode": "native",
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&reduce_rtt=0&disable_sni=0#n",
+          "generatedLink": "",
+          "originalEvidence": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&reduce_rtt=0&disable_sni=0#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_http_trailing_query": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "http://example.com:8080?#n",
+          "generatedLink": "",
+          "originalEvidence": "http://example.com:8080?#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "extra2_uri_socks_percent_creds": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "f239c70491ea935aeffd829ae7cffe6660419c44a83920c9ba80ff5b9fb11f23",
+          "canonical": "{\"config\":{\"password\":\"p:/\",\"port\":1080,\"server\":\"example.com\",\"tls\":false,\"type\":\"socks5\",\"username\":\"u@b\"}}",
+          "config": {
+            "type": "socks5",
+            "tls": false,
+            "server": "example.com",
+            "port": 1080,
+            "username": "u@b",
+            "password": "p:/"
+          },
+          "name": "",
+          "rawLink": "socks5://u%40b:p%3A%2F@example.com:1080#n",
+          "generatedLink": "",
+          "originalEvidence": "socks5://u%40b:p%3A%2F@example.com:1080#n",
+          "linkStatus": "original",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 1
+    },
+    "chunked_mixed": {
+      "version": "strict-v2/sub-store-2.44.2",
+      "nodes": [
+        {
+          "index": 0,
+          "fingerprint": "a0210c33480a4d8e3c383ce19838bac4fb844867c6e2ff4c2a30b4b6d3f7321a",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"example.com\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "example.com",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://example.com:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 1,
+          "fingerprint": "87103b3894e1ab2e8a271195e8b6a6da41e2d3f0b730a0c716dfa165fe8d704c",
+          "canonical": "{\"config\":{\"alpn\":[\"h2\",\"http/1.1\"],\"client-fingerprint\":\"chrome\",\"encryption\":\"none\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vless\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vless",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "tls": true,
+            "client-fingerprint": "chrome",
+            "alpn": [
+              "h2",
+              "http/1.1"
+            ],
+            "network": "ws",
+            "ws-opts": {
+              "headers": {
+                "Host": "example.com"
+              },
+              "path": "/ws"
+            },
+            "encryption": "none",
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&security=tls&sni=example.com&type=ws&host=example.com&path=%2Fws&alpn=h2%2Chttp%2F1.1&fp=chrome&flow=&packetEncoding=xudp#n",
+          "generatedLink": "",
+          "originalEvidence": "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&security=tls&sni=example.com&type=ws&host=example.com&path=%2Fws&alpn=h2%2Chttp%2F1.1&fp=chrome&flow=&packetEncoding=xudp#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 2,
+          "fingerprint": "7494651346c0964ff233168e3316d7f47ed08917dd65d0d2d04395cf7fe16fe5",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"network\":\"ws\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"ws-opts\":{\"headers\":{\"Host\":\"example.com\"},\"path\":\"/ws\"}}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "cipher": "auto",
+            "tls": true,
+            "network": "ws",
+            "ws-opts": {
+              "path": "/ws",
+              "headers": {
+                "Host": "example.com"
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "vmess://eyJ2IjoiMiIsInBzIjoidm1lc3MgZXhhbXBsZS5jb206NDQzIiwiYWRkIjoiZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJhaWQiOiIwIiwic2N5IjoiYXV0byIsIm5ldCI6IndzIiwidHlwZSI6IiIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIiwicGF0aCI6Ii93cyIsImhvc3QiOiJleGFtcGxlLmNvbSJ9",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 3,
+          "fingerprint": "64e6a55628e017bfec11d595dba76a3d580ed40a21c9bfd171cda8f0a4dae42c",
+          "canonical": "{\"config\":{\"grpc-opts\":{\"grpc-service-name\":\"svc\"},\"network\":\"grpc\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"sni\":\"example.com\",\"type\":\"trojan\"}}",
+          "config": {
+            "type": "trojan",
+            "password": "pass",
+            "server": "example.com",
+            "port": 443,
+            "sni": "example.com",
+            "network": "grpc",
+            "grpc-opts": {
+              "grpc-service-name": "svc"
+            }
+          },
+          "name": "",
+          "rawLink": "trojan://pass@example.com:443?sni=example.com&type=grpc&serviceName=svc#n",
+          "generatedLink": "",
+          "originalEvidence": "trojan://pass@example.com:443?sni=example.com&type=grpc&serviceName=svc#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 4,
+          "fingerprint": "eee9c2e3586e15908ea292cc35c273e3e909a42a2d8687519ef8ca46a7c1c894",
+          "canonical": "{\"config\":{\"auth-str\":\"auth\",\"down\":\"50 Mbps\",\"obfs\":\"xplus\",\"port\":443,\"protocol\":\"udp\",\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"hysteria\",\"up\":\"10 Mbps\"}}",
+          "config": {
+            "type": "hysteria",
+            "server": "example.com",
+            "port": 443,
+            "auth-str": "auth",
+            "sni": "example.com",
+            "up": "10 Mbps",
+            "down": "50 Mbps",
+            "obfs": "xplus",
+            "protocol": "udp",
+            "skip-cert-verify": true
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "hysteria://example.com:443?auth=auth&peer=example.com&upmbps=10 Mbps&downmbps=50 Mbps&obfsParam=xplus&protocol=udp&insecure=1&udp=true#hysteria%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 5,
+          "fingerprint": "e9a3c1e74598d8b62be6ad5d50a78be52ded394f9436a5aa4e6fb2c814864f81",
+          "canonical": "{\"config\":{\"obfs\":\"salamander\",\"obfs-password\":\"obfs\",\"password\":\"pass\",\"port\":443,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"tfo\":false,\"type\":\"hysteria2\"}}",
+          "config": {
+            "type": "hysteria2",
+            "server": "example.com",
+            "port": 443,
+            "password": "pass",
+            "sni": "example.com",
+            "obfs": "salamander",
+            "obfs-password": "obfs",
+            "skip-cert-verify": true,
+            "tfo": false
+          },
+          "name": "",
+          "rawLink": "hysteria2://pass@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs&insecure=1&alpn=h3#n",
+          "generatedLink": "",
+          "originalEvidence": "hysteria2://pass@example.com:443?sni=example.com&obfs=salamander&obfs-password=obfs&insecure=1&alpn=h3#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 6,
+          "fingerprint": "33bb63699a85ec39e33540b6e648ed7555256b90d4b927c3f0e16271e0e35862",
+          "canonical": "{\"config\":{\"alpn\":[\"h3\"],\"congestion-controller\":\"bbr\",\"password\":\"pass\",\"port\":443,\"reduce-rtt\":true,\"server\":\"example.com\",\"skip-cert-verify\":true,\"sni\":\"example.com\",\"type\":\"tuic\",\"udp-relay-mode\":\"native\",\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"version\":5}}",
+          "config": {
+            "type": "tuic",
+            "server": "example.com",
+            "port": 443,
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "password": "pass",
+            "sni": "example.com",
+            "alpn": [
+              "h3"
+            ],
+            "congestion-controller": "bbr",
+            "udp-relay-mode": "native",
+            "reduce-rtt": true,
+            "skip-cert-verify": true,
+            "version": 5
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=example.com&alpn=h3&congestion_control=bbr&udp_relay_mode=native&reduce_rtt=1&allow_insecure=1&udp=true#tuic%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 7,
+          "fingerprint": "da6bc0a320491b798848586897506b0bf57b539f39a4f0da189bc96d68fd764c",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"obfs\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"http\"},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "obfs",
+            "plugin-opts": {
+              "mode": "http",
+              "host": "example.com"
+            }
+          },
+          "name": "",
+          "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dexample.com#n",
+          "generatedLink": "",
+          "originalEvidence": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dexample.com#n",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 8,
+          "fingerprint": "79107d9eb1b54dd8f16709df53d0ae81764d5cab0f1bd74965e7cb02dbdec327",
+          "canonical": "{\"config\":{\"port\":1080,\"server\":\"example.com\",\"type\":\"socks5\"}}",
+          "config": {
+            "type": "socks5",
+            "server": "example.com",
+            "port": 1080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "socks://Og%3D%3D@example.com:1080#socks5 example.com:1080",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 9,
+          "fingerprint": "2bd7cfe3996b3b7a98a63410f4e6f6dcd69be57b72b9f672607dce7c06281af9",
+          "canonical": "{\"config\":{\"port\":8080,\"server\":\"192.0.2.1\",\"type\":\"http\"}}",
+          "config": {
+            "type": "http",
+            "server": "192.0.2.1",
+            "port": 8080
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "http://192.0.2.1:8080/",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        },
+        {
+          "index": 10,
+          "fingerprint": "6a2370bdf025c9680e5581ab3419e899c338f117d5cd48c032b2720cc27e8aea",
+          "canonical": "{\"config\":{\"alterId\":0,\"cipher\":\"auto\",\"http-opts\":{\"headers\":{\"Host\":[\"example.com\"]},\"path\":[\"/\"]},\"network\":\"http\",\"port\":443,\"server\":\"example.com\",\"servername\":\"example.com\",\"tls\":true,\"type\":\"vmess\",\"uuid\":\"11111111-1111-4111-8111-111111111111\"}}",
+          "config": {
+            "type": "vmess",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "auto",
+            "uuid": "11111111-1111-4111-8111-111111111111",
+            "alterId": 0,
+            "tls": true,
+            "network": "http",
+            "http-opts": {
+              "path": [
+                "/"
+              ],
+              "headers": {
+                "Host": [
+                  "example.com"
+                ]
+              }
+            },
+            "servername": "example.com"
+          },
+          "name": "",
+          "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJodHRwIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiLyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "generatedLink": "",
+          "originalEvidence": "vmess://eyJ2IjoiMiIsInBzIjoibiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsInNjeSI6ImF1dG8iLCJuZXQiOiJodHRwIiwidHlwZSI6Imh0dHAiLCJob3N0IjoiZXhhbXBsZS5jb20iLCJwYXRoIjoiLyIsInRscyI6InRscyIsInNuaSI6ImV4YW1wbGUuY29tIn0=",
+          "linkStatus": "original",
+          "conflict": false
+        },
+        {
+          "index": 11,
+          "fingerprint": "9b5353784c13820964b642325eb7bfb66b8e0cd52e00e4d33f7e7838f3d83851",
+          "canonical": "{\"config\":{\"cipher\":\"aes-128-gcm\",\"password\":\"pass\",\"plugin\":\"v2ray-plugin\",\"plugin-opts\":{\"host\":\"example.com\",\"mode\":\"websocket\",\"path\":\"/p\",\"skip-cert-verify\":false,\"tls\":true},\"port\":443,\"server\":\"example.com\",\"type\":\"ss\"}}",
+          "config": {
+            "type": "ss",
+            "server": "example.com",
+            "port": 443,
+            "cipher": "aes-128-gcm",
+            "password": "pass",
+            "plugin": "v2ray-plugin",
+            "plugin-opts": {
+              "mode": "websocket",
+              "host": "example.com",
+              "path": "/p",
+              "tls": true,
+              "skip-cert-verify": false
+            }
+          },
+          "name": "",
+          "rawLink": "",
+          "generatedLink": "ss://YWVzLTEyOC1nY206cGFzcw==@example.com:443/?plugin=v2ray-plugin%3Bobfs%3Dwebsocket%3Bmode%3Dwebsocket%3Bobfs-host%3Dexample.com%3Bhost%3Dexample.com%3Bpath%3D%2Fp%3Btls&udp=1#ss%20example.com%3A443",
+          "originalEvidence": "",
+          "linkStatus": "generated_verified",
+          "conflict": false
+        }
+      ],
+      "rejected": [],
+      "total": 12
+    }
+  }
+}
