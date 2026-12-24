@@ -1,5 +1,5 @@
 import { test, expect } from "./authenticated-fixture";
-import type { MonitorData } from "../src/lib/monitor";
+import type { MonitorData } from "../frontend/src/lib/monitor";
 
 function fixture(): MonitorData {
   const now = new Date().toISOString();
