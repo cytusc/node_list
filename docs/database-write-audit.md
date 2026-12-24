@@ -172,7 +172,7 @@ WHERE source=$1 AND current<>(digest=$2)
 | `connectivity.targets/engine/probeTarget/latencyMs` | 节点详情展示与故障定位 |
 | `exits.payload` | 出口 IP、版本、verified、失败 streak，API 详情使用 |
 | `ip_attributes.payload` 的 `evidence/types` | IP 类型投票结果与详情证据，属于功能 |
-| `source_batches` / `source_occurrences` | 幂等重放、partial/complete 语义、当前来源计数；`occurrences.name` 目前无读取，但列很小，保留以兼容回滚 |
+| `source_batches` / `source_connections` | 幂等重放、partial/complete 语义、fingerprint→identity 去重；`source_occurrences` 已于 2026-12-25 运行态复核后移除（见第 7 节） |
 | `service_status.payload` | 监控页展示 running/error/counts，每服务仅一行 |
 | `open_api_nonces` | 防重放，TTL 短 |
 
@@ -214,7 +214,23 @@ FROM node_explorer_exit_attempts;
 
 ## 6. 可继续观察但不建议现在做
 
-- `source_occurrences` 历史批次行：仅当前行被统计，但旧 digest 重放依赖它们做幂等，删除会改变采集语义。
-- `source_batches.version`、`occurrences.name`：列很小，保留兼容。
+- `source_occurrences` 历史批次行：原审计担心旧 digest 重放依赖它，但幂等实际只查 `source_batches`；运行态复核确认其无读取方，已在第 7 节移除。
+- `source_batches.version`：列很小，保留兼容。
 - `service_status` 心跳频率：每服务一行，不是瓶颈。
 - `connectivity` 的 JSON 拆列：能减少解析，但会改变 API 原始 payload 与回滚兼容，收益远小于内核内存优化。
+
+## 7. 2026-12-25 运行态复核与冗余清理
+
+在部署机（2C2G，v1.5.122 空库首次启动并运行约 20 分钟）采集 `pg_stat_user_tables`、服务日志与容器资源后，确认三类冗余开销：
+
+1. `node_explorer_source_occurrences` 已成为最大写入表：`n_tup_ins=12343`、`4.8MB`，但除了无人调用的 `repo::source_identities` 之外没有任何读取方；其 FK 还令 `node_explorer_source_batches` 产生 12k+ 次索引检查。
+   - 删除表定义、`DROP TABLE IF EXISTS` 迁移、所有写入/翻转/裁剪语句和无调用方的 `source_identities`。
+   - `source_batches` 仍用于 digest 幂等与 partial/complete 保护，`source_connections` 仍用于 fingerprint→identity 去重。
+2. `repo::save` 在单个事务里逐节点执行 5 条 SQL（连接查询、registry/connection INSERT、rawLink UPDATE、occurrence INSERT）。来源首次导入 5k–6.8k 节点时，这放大了 DB 往返与 registry 索引扫描。
+   - 改为每 500 节点一批的 `jsonb_to_recordset` 集合写入，保留 batch 内指纹去重、首个 rawLink 回填和 legacy identity 占用顺序。
+3. `node-liveness` 每探活一个节点就 `BEGIN` + 3–5 条 SQL + `COMMIT`。一轮 2400 个候选会产生上万条语句与 2400 次提交。
+   - 改为 `save_batch`：每个内核批次一个事务，按 identity 顺序锁 registry，集合 upsert attempts/connectivity，并只翻转 available 真正变化的行。
+4. 五个服务启动时并发执行完整 `schema.sql`，空库首启时 4 个进程报 `schema: db error` / `base schema: db error` 后重启；另外 liveness/exit/attributes/source 各自复制了一份局部 DDL。
+   - `store::ensure_schema` 改为事务内 `pg_advisory_xact_lock('node-explorer-schema')` + `node_explorer_service_migrations` 版本行，统一执行 `schema.sql` + `ingestion.sql`；局部 `SCHEMA_SQL` 与 source 的重复执行全部移除。
+
+验证：`cargo test --locked --lib` 60 passed / 4 ignored，`cargo check --locked --bins` 通过；临时 PostgreSQL 18 容器验证空库 DDL 连续执行两次、生产 dump 存量升级（occurrence 表删除、registry/connection/batch/视图行数保留）、批量写入 SQL 抽样。主机 load 主要由同机 `ipguard-worker` 的 sing-box 进程贡献，node_list 各容器 CPU 均低于 1%，因此本轮不动内核并发参数。

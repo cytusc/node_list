@@ -18,6 +18,7 @@ use tokio::sync::Semaphore;
 use crate::domain::decode_proxy;
 use crate::kernel::{self, Batch, BatchItem, Engine, ProbeStatus, StartError};
 use crate::store::{PgPool, PgSettings};
+use store::Completed;
 
 pub struct LiveConfig {
     pub workers: usize,
@@ -236,7 +237,7 @@ fn config_error(identity: &str, code: &str) -> CheckResult {
 
 async fn run_batch(
     pool: &Arc<PgPool>,
-    owner: &tokio_postgres::Client,
+    owner: &mut tokio_postgres::Client,
     cfg: &LiveConfig,
     ports: &Ports,
     stats: &mut RoundStats,
@@ -282,6 +283,7 @@ async fn run_batch(
                     (identity, outcome)
                 }));
             }
+            let mut completed = Vec::with_capacity(handles.len());
             for handle in handles {
                 let Ok((identity, outcome)) = handle.await else {
                     continue;
@@ -295,19 +297,22 @@ async fn run_batch(
                 };
                 let result = evaluate(item, &outcome, engine).await;
                 stats.record(engine, &result.status);
-                if let Err(err) = store::save(
-                    owner,
-                    &identity,
-                    incarnation,
-                    node_digest,
-                    &result,
-                    cfg.interval,
-                    cfg.max_backoff,
-                )
-                .await
-                {
-                    tracing::warn!(error = %err, identity, "liveness save failed");
-                }
+                completed.push(Completed {
+                    identity,
+                    incarnation: incarnation.clone(),
+                    digest: node_digest.clone(),
+                    result,
+                });
+            }
+            if let Err(err) = store::save_batch(
+                owner,
+                &completed,
+                cfg.interval,
+                cfg.max_backoff,
+            )
+            .await
+            {
+                tracing::warn!(error = %err, count = completed.len(), "liveness batch save failed");
             }
             batch.kill();
         }
@@ -318,16 +323,17 @@ async fn run_batch(
                 let result = config_error(&item.identity, "kernel_rejected");
                 tracing::warn!(identity = item.identity, error = %message, "node config rejected");
                 if let Some((incarnation, digest)) = digest.get(&item.identity) {
-                    let _ = store::save(
-                        owner,
-                        &item.identity,
-                        incarnation,
-                        digest,
-                        &result,
-                        cfg.interval,
-                        cfg.max_backoff,
-                    )
-                    .await;
+                    let completed = [Completed {
+                        identity: item.identity.clone(),
+                        incarnation: incarnation.clone(),
+                        digest: digest.clone(),
+                        result,
+                    }];
+                    if let Err(err) =
+                        store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await
+                    {
+                        tracing::warn!(error = %err, identity = item.identity, "liveness save failed");
+                    }
                 }
                 stats.record(engine, "config_error");
             } else {
@@ -338,7 +344,7 @@ async fn run_batch(
                 let right = right.to_vec();
                 Box::pin(run_batch(
                     pool,
-                    owner,
+                    &mut *owner,
                     cfg,
                     ports,
                     stats,
@@ -349,7 +355,7 @@ async fn run_batch(
                 .await;
                 Box::pin(run_batch(
                     pool,
-                    owner,
+                    &mut *owner,
                     cfg,
                     ports,
                     stats,
@@ -363,23 +369,25 @@ async fn run_batch(
         Err(StartError::Spawn(message)) => {
             stats.kernel_failures += 1;
             tracing::warn!(error = %message, "kernel unavailable");
+            let mut completed = Vec::with_capacity(items.len());
             for item in &items {
                 let mut result = config_error(&item.identity, "kernel_unavailable");
                 result.status = "infrastructure".into();
                 result.engine = engine.as_str().into();
                 if let Some((incarnation, digest)) = digest.get(&item.identity) {
-                    let _ = store::save(
-                        owner,
-                        &item.identity,
-                        incarnation,
-                        digest,
-                        &result,
-                        cfg.interval,
-                        cfg.max_backoff,
-                    )
-                    .await;
+                    completed.push(Completed {
+                        identity: item.identity.clone(),
+                        incarnation: incarnation.clone(),
+                        digest: digest.clone(),
+                        result,
+                    });
                 }
                 stats.record(engine, "infrastructure");
+            }
+            if let Err(err) =
+                store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await
+            {
+                tracing::warn!(error = %err, count = completed.len(), "liveness batch save failed");
             }
         }
     }
@@ -404,7 +412,7 @@ impl RoundStats {
 
 async fn round(
     pool: &Arc<PgPool>,
-    owner: &tokio_postgres::Client,
+    owner: &mut tokio_postgres::Client,
     cfg: &LiveConfig,
     ports: &Ports,
     cycle: &mut Option<Cycle>,
@@ -436,6 +444,7 @@ async fn round(
     let mut digests: std::collections::HashMap<String, (String, String)> = Default::default();
     let mut xray_items: Vec<BatchItem> = Vec::new();
     let mut mihomo_items: Vec<BatchItem> = Vec::new();
+    let mut decode_failures: Vec<Completed> = Vec::new();
 
     for candidate in &due {
         digests.insert(
@@ -457,19 +466,18 @@ async fn round(
             Err(err) => {
                 let result = config_error(&candidate.identity, &err.code());
                 stats.record(Engine::Xray, "config_error");
-                store::save(
-                    owner,
-                    &candidate.identity,
-                    &candidate.incarnation,
-                    &candidate.digest,
-                    &result,
-                    cfg.interval,
-                    cfg.max_backoff,
-                )
-                .await?;
+                decode_failures.push(Completed {
+                    identity: candidate.identity.clone(),
+                    incarnation: candidate.incarnation.clone(),
+                    digest: candidate.digest.clone(),
+                    result,
+                });
                 handled += 1;
             }
         }
+    }
+    if !decode_failures.is_empty() {
+        store::save_batch(owner, &decode_failures, cfg.interval, cfg.max_backoff).await?;
     }
 
     // Keep batches bounded; the scheduler will pick up the rest next poll.
@@ -507,7 +515,7 @@ async fn round(
             handled += chunk.len() as i64;
             run_batch(
                 pool,
-                owner,
+                &mut *owner,
                 cfg,
                 ports,
                 &mut stats,
@@ -525,7 +533,7 @@ async fn round(
             handled += chunk.len() as i64;
             run_batch(
                 pool,
-                owner,
+                &mut *owner,
                 cfg,
                 ports,
                 &mut stats,
@@ -556,7 +564,7 @@ pub async fn run() -> Result<(), String> {
     let cfg = LiveConfig::from_env();
     let pool = PgPool::connect(PgSettings::from_env()).await?;
     crate::store::ensure_schema(&pool).await?;
-    let owner = store::acquire(&pool).await?;
+    let mut owner = store::acquire(&pool).await?;
     let ports = Ports::new(cfg.port_base);
     tracing::info!(
         workers = cfg.workers,
@@ -566,7 +574,7 @@ pub async fn run() -> Result<(), String> {
     let mut last_error = String::new();
     let mut cycle: Option<Cycle> = None;
     loop {
-        match round(&pool, &owner, &cfg, &ports, &mut cycle).await {
+        match round(&pool, &mut owner, &cfg, &ports, &mut cycle).await {
             Ok(()) => last_error.clear(),
             Err(err) => {
                 if err != last_error {

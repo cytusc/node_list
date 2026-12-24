@@ -11,14 +11,10 @@ CREATE TABLE IF NOT EXISTS node_explorer_source_batches (
  fetched_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(source,digest)
 );
-CREATE TABLE IF NOT EXISTS node_explorer_source_occurrences (
- source text NOT NULL, digest text NOT NULL, position integer NOT NULL,
- identity text NOT NULL REFERENCES node_explorer_node_registry(identity),
- name text NOT NULL, current boolean NOT NULL DEFAULT true,
- PRIMARY KEY(source,digest,position),
- FOREIGN KEY(source,digest) REFERENCES node_explorer_source_batches(source,digest)
-);
-CREATE INDEX IF NOT EXISTS node_explorer_source_current ON node_explorer_source_occurrences(source) WHERE current;
+-- M2.5: source_occurrences was write-only (nothing consumed its rows) and its
+-- per-node INSERT + FK check amplified every import. Historical deployments
+-- drop it once during the versioned schema migration.
+DROP TABLE IF EXISTS node_explorer_source_occurrences;
 CREATE INDEX IF NOT EXISTS node_explorer_registry_raw_config_hash
  ON node_explorer_node_registry (md5(((node->'rawConfig')-'name'-'sub_tag')::text));
 

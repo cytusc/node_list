@@ -16,8 +16,6 @@ use super::publicproxy::{self, DEFINITIONS};
 use super::repo::{self, SaveOutcome};
 use crate::store::{self, PgPool, PgSettings};
 
-const PROVIDER_SCHEMA: &str = include_str!("../../db/schema.sql");
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ImportKind {
     Complete,
@@ -425,6 +423,7 @@ async fn poll_qilan(
 
 pub async fn run() -> Result<(), String> {
     let pool = PgPool::connect(PgSettings::from_env()).await?;
+    store::ensure_schema(&pool).await?;
     let client = pool.settings().dedicated("node-source").await?;
     let locked: bool = client
         .query_one(
@@ -437,14 +436,6 @@ pub async fn run() -> Result<(), String> {
     if !locked {
         return Err("source-ingest already running".into());
     }
-    client
-        .batch_execute(PROVIDER_SCHEMA)
-        .await
-        .map_err(|err| format!("base schema: {err}"))?;
-    client
-        .batch_execute(repo::SCHEMA_SQL)
-        .await
-        .map_err(|err| format!("ingest schema: {err}"))?;
 
     let state = Arc::new(State {
         client: Mutex::new(client),

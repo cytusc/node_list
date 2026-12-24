@@ -14,18 +14,6 @@ use tokio_postgres::Client;
 use super::{ProbeResult, public_ip};
 use crate::store::PgPool;
 
-const SCHEMA_SQL: &str = r#"
-CREATE TABLE IF NOT EXISTS node_explorer_exit_attempts (
- identity text PRIMARY KEY REFERENCES node_explorer_node_registry(identity) ON DELETE CASCADE,
- incarnation text NOT NULL,digest text NOT NULL,checked_at timestamptz NOT NULL,next_at timestamptz NOT NULL,payload jsonb
-);
--- Legacy rows were a full copy of the exit verdict that nothing read. Keep the
--- column nullable for one release so an old Go writer can still roll back, but
--- Rust no longer writes it.
-ALTER TABLE node_explorer_exit_attempts ALTER COLUMN payload DROP NOT NULL;
-CREATE INDEX IF NOT EXISTS node_explorer_exit_due ON node_explorer_exit_attempts(next_at,identity);
-"#;
-
 #[derive(Clone)]
 pub struct Candidate {
     pub identity: String,
@@ -47,10 +35,6 @@ pub async fn acquire(pool: &Arc<PgPool>) -> Result<Client, String> {
     if !locked {
         return Err("exit-provision already running".into());
     }
-    client
-        .batch_execute(SCHEMA_SQL)
-        .await
-        .map_err(|err| format!("schema: {err}"))?;
     Ok(client)
 }
 

@@ -18,6 +18,31 @@ CREATE TABLE IF NOT EXISTS node_explorer_exits (
 CREATE TABLE IF NOT EXISTS node_explorer_ip_attributes (
   ip text PRIMARY KEY, checked_at timestamptz NOT NULL, payload jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS node_explorer_liveness_attempts (
+  identity text PRIMARY KEY REFERENCES node_explorer_node_registry(identity) ON DELETE CASCADE,
+  incarnation text NOT NULL, digest text NOT NULL, checked_at timestamptz NOT NULL,
+  next_at timestamptz NOT NULL, payload jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS node_explorer_liveness_due
+  ON node_explorer_liveness_attempts(next_at,identity);
+CREATE TABLE IF NOT EXISTS node_explorer_exit_attempts (
+  identity text PRIMARY KEY REFERENCES node_explorer_node_registry(identity) ON DELETE CASCADE,
+  incarnation text NOT NULL, digest text NOT NULL, checked_at timestamptz NOT NULL,
+  next_at timestamptz NOT NULL, payload jsonb
+);
+-- Legacy rows were a full copy of the exit verdict that nothing read. Keep the
+-- column nullable so an old writer can roll back, but Rust no longer writes it.
+ALTER TABLE node_explorer_exit_attempts ALTER COLUMN payload DROP NOT NULL;
+CREATE INDEX IF NOT EXISTS node_explorer_exit_due
+  ON node_explorer_exit_attempts(next_at,identity);
+CREATE TABLE IF NOT EXISTS node_explorer_attribute_attempts (
+  ip text PRIMARY KEY, checked_at timestamptz NOT NULL, next_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS node_explorer_attribute_due
+  ON node_explorer_attribute_attempts(next_at,ip);
+CREATE TABLE IF NOT EXISTS node_explorer_attribute_limits (
+  provider text PRIMARY KEY, next_at timestamptz NOT NULL
+);
 CREATE TABLE IF NOT EXISTS node_explorer_service_status (
   service text PRIMARY KEY, updated_at timestamptz NOT NULL,
   payload jsonb NOT NULL DEFAULT '{}'

@@ -606,11 +606,54 @@ pub async fn load_services(pool: &Arc<PgPool>) -> Result<Value, String> {
     }))
 }
 
+const SCHEMA_VERSION: i32 = 2_026_122_501;
+
+/// Serialize schema bootstrap across the five service processes. Without the
+/// transaction-scoped advisory lock a fresh PostgreSQL accepts concurrent
+/// CREATE/DROP VIEW and index DDL from every container and all but one fail
+/// with `db error` before restarting. The version row also avoids replaying
+/// the full DDL on every process start once the schema is current.
 pub async fn ensure_schema(pool: &Arc<PgPool>) -> Result<(), String> {
-    let conn = pool.get().await?;
-    conn.batch_execute(include_str!("../../db/schema.sql"))
+    let mut conn = pool.get().await?;
+    let tx = conn
+        .transaction()
         .await
-        .map_err(|err| format!("schema: {err}"))
+        .map_err(|err| format!("schema begin: {err}"))?;
+    tx.batch_execute(
+        "SET LOCAL lock_timeout='30s';
+         SET LOCAL statement_timeout='120s';
+         SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('node-explorer-schema'));
+         CREATE TABLE IF NOT EXISTS node_explorer_service_migrations (
+           version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now()
+         );",
+    )
+    .await
+    .map_err(|err| format!("schema lock: {err}"))?;
+    let applied = tx
+        .query_opt(
+            "SELECT 1 FROM node_explorer_service_migrations WHERE version=$1",
+            &[&SCHEMA_VERSION],
+        )
+        .await
+        .map_err(|err| format!("schema version: {err}"))?
+        .is_some();
+    if !applied {
+        tx.batch_execute(include_str!("../../db/schema.sql"))
+            .await
+            .map_err(|err| format!("schema: {err}"))?;
+        tx.batch_execute(include_str!("../../db/ingestion.sql"))
+            .await
+            .map_err(|err| format!("ingest schema: {err}"))?;
+        tx.execute(
+            "INSERT INTO node_explorer_service_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",
+            &[&SCHEMA_VERSION],
+        )
+        .await
+        .map_err(|err| format!("schema record: {err}"))?;
+    }
+    tx.commit()
+        .await
+        .map_err(|err| format!("schema commit: {err}"))
 }
 
 /// `-health` probe used by container health checks.

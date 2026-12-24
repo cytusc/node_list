@@ -46,21 +46,19 @@ SELECT count(*)
  WHERE (a.identity IS NULL OR a.incarnation<>n.incarnation OR a.digest<>n.digest OR a.next_at<=now())
 "#;
 
-const SCHEMA_SQL: &str = r#"
-CREATE TABLE IF NOT EXISTS node_explorer_liveness_attempts (
- identity text PRIMARY KEY REFERENCES node_explorer_node_registry(identity) ON DELETE CASCADE,
- incarnation text NOT NULL, digest text NOT NULL, checked_at timestamptz NOT NULL,
- next_at timestamptz NOT NULL, payload jsonb NOT NULL
-);
-CREATE INDEX IF NOT EXISTS node_explorer_liveness_due ON node_explorer_liveness_attempts(next_at,identity);
-"#;
-
 #[derive(Clone)]
 pub struct Candidate {
     pub identity: String,
     pub incarnation: String,
     pub digest: String,
     pub node: Value,
+}
+
+pub struct Completed {
+    pub identity: String,
+    pub incarnation: String,
+    pub digest: String,
+    pub result: CheckResult,
 }
 
 pub async fn acquire(pool: &Arc<PgPool>) -> Result<Client, String> {
@@ -76,10 +74,6 @@ pub async fn acquire(pool: &Arc<PgPool>) -> Result<Client, String> {
     if !locked {
         return Err("node-liveness already running".into());
     }
-    client
-        .batch_execute(SCHEMA_SQL)
-        .await
-        .map_err(|err| format!("schema: {err}"))?;
     Ok(client)
 }
 
@@ -153,149 +147,163 @@ fn attempt_payload(result: &CheckResult, failure_streak: i64, error_streak: i64)
     })
 }
 
-pub async fn save(
-    owner: &Client,
-    identity: &str,
-    incarnation: &str,
-    digest: &str,
+fn next_delay(
     result: &CheckResult,
+    failure_streak: i64,
+    error_streak: i64,
     interval: Duration,
     max_backoff: Duration,
-) -> Result<(), String> {
-    let checked = parse_time(&result.checked_at).unwrap_or_else(Utc::now);
-    owner
-        .batch_execute("BEGIN")
-        .await
-        .map_err(|err| format!("begin: {err}"))?;
-    let outcome = save_inner(
-        owner,
-        identity,
-        incarnation,
-        digest,
-        result,
-        interval,
-        max_backoff,
-        checked,
-    )
-    .await;
-    match outcome {
-        Ok(()) => {
-            owner
-                .batch_execute("COMMIT")
-                .await
-                .map_err(|err| format!("commit: {err}"))?;
-            Ok(())
-        }
-        Err(err) => {
-            let _ = owner.batch_execute("ROLLBACK").await;
-            Err(err)
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn save_inner(
-    owner: &Client,
-    identity: &str,
-    incarnation: &str,
-    digest: &str,
-    result: &CheckResult,
-    interval: Duration,
-    max_backoff: Duration,
-    checked: DateTime<Utc>,
-) -> Result<(), String> {
-    let row = owner
-        .query_opt(
-            "SELECT identity FROM node_explorer_node_registry
-             WHERE identity=$1 AND incarnation=$2 AND digest=$3 FOR UPDATE",
-            &[&identity, &incarnation, &digest],
-        )
-        .await
-        .map_err(|err| format!("registry lock: {err}"))?;
-    if row.is_none() {
-        return Ok(());
-    }
-
-    let previous: Option<Value> = owner
-        .query_opt(
-            "SELECT payload FROM node_explorer_liveness_attempts WHERE identity=$1 AND incarnation=$2 AND digest=$3",
-            &[&identity, &incarnation, &digest],
-        )
-        .await
-        .map_err(|err| format!("previous attempt: {err}"))?
-        .map(|row| row.get(0));
-    let (last_failure, last_error, last_status, last_reason) = previous_streaks(previous.as_ref());
-
-    let mut failure_streak = 0i64;
-    let mut error_streak = 0i64;
-    if result.status == "unreachable" {
-        failure_streak = last_failure + 1;
-    } else if result.status == "config_error" {
-        error_streak = 1;
-        if last_status == result.status && last_reason == result.reason.clone().unwrap_or_default()
-        {
-            error_streak += last_error;
-        }
-    }
-
-    let mut delay = interval;
+    now: DateTime<Utc>,
+) -> Duration {
     if failure_streak > 0 {
-        delay = super::backoff(interval, failure_streak, max_backoff);
+        super::backoff(interval, failure_streak, max_backoff)
     } else if error_streak > 0 {
-        delay = super::backoff(interval, error_streak, Duration::from_secs(3600));
+        super::backoff(interval, error_streak, Duration::from_secs(3600))
     } else if result.status == "infrastructure" && !interval.is_zero() {
         let jitter = interval.as_millis() as u64 / 5;
         let extra = if jitter > 0 {
-            (Utc::now().timestamp_subsec_micros() as u64) % (jitter + 1)
+            (now.timestamp_subsec_micros() as u64) % (jitter + 1)
         } else {
             0
         };
-        delay = interval + Duration::from_millis(extra);
+        interval + Duration::from_millis(extra)
+    } else {
+        interval
     }
-    let next_at = Utc::now()
-        + chrono::Duration::from_std(delay).unwrap_or_else(|_| chrono::Duration::seconds(60));
+}
 
-    let payload = attempt_payload(result, failure_streak, error_streak);
-    owner
-        .execute(
-            "INSERT INTO node_explorer_liveness_attempts(identity,incarnation,digest,checked_at,next_at,payload)
-             VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(identity) DO UPDATE SET incarnation=EXCLUDED.incarnation,digest=EXCLUDED.digest,
-             checked_at=EXCLUDED.checked_at,next_at=EXCLUDED.next_at,payload=EXCLUDED.payload",
-            &[&identity, &incarnation, &digest, &checked, &next_at, &payload],
+/// One transaction per complete kernel chunk instead of five statements and
+/// one commit per probed node. Registry rows are locked in identity order so
+/// superseded configs are discarded and concurrent writers stay deadlock-free.
+pub async fn save_batch(
+    owner: &mut Client,
+    completed: &[Completed],
+    interval: Duration,
+    max_backoff: Duration,
+) -> Result<(), String> {
+    if completed.is_empty() {
+        return Ok(());
+    }
+    let keys = json!(completed
+        .iter()
+        .map(|done| json!({
+            "identity": done.identity,
+            "incarnation": done.incarnation,
+            "digest": done.digest,
+        }))
+        .collect::<Vec<_>>());
+    let tx = owner
+        .transaction()
+        .await
+        .map_err(|err| format!("begin batch: {err}"))?;
+    let rows = tx
+        .query(
+            "SELECT n.identity, l.payload
+             FROM jsonb_to_recordset($1::jsonb) k(identity text,incarnation text,digest text)
+             JOIN node_explorer_node_registry n
+               ON n.identity=k.identity AND n.incarnation=k.incarnation AND n.digest=k.digest
+             LEFT JOIN node_explorer_liveness_attempts l
+               ON l.identity=n.identity AND l.incarnation=n.incarnation AND l.digest=n.digest
+             ORDER BY n.identity FOR UPDATE OF n",
+            &[&keys],
         )
         .await
-        .map_err(|err| format!("attempt upsert: {err}"))?;
-
-    if result.valid() && (result.reachable || failure_streak >= 2) {
-        let state = json!({
-            "reachable": result.reachable,
-            "checkedAt": result.checked_at,
-            "probeTarget": result.probe_target,
-            "targets": result.targets,
-            "engine": result.engine,
-            "latencyMs": result.latency_ms,
-            "status": result.status,
-            "incarnation": incarnation,
-            "configDigest": digest,
-            "error": if result.reachable { Value::Null } else { Value::String("target_unreachable".into()) },
-        });
-        owner
-            .execute(
-                "INSERT INTO node_explorer_connectivity(identity,checked_at,payload) VALUES($1,$2,$3)
-                 ON CONFLICT(identity) DO UPDATE SET checked_at=EXCLUDED.checked_at,payload=EXCLUDED.payload",
-                &[&identity, &checked, &state],
-            )
-            .await
-            .map_err(|err| format!("connectivity upsert: {err}"))?;
-        owner
-            .execute(
-                "UPDATE node_explorer_node_registry SET available=$2 WHERE identity=$1 AND available<>$2",
-                &[&identity, &result.reachable],
-            )
-            .await
-            .map_err(|err| format!("availability update: {err}"))?;
+        .map_err(|err| format!("registry batch lock: {err}"))?;
+    let mut states: std::collections::HashMap<String, Option<Value>> = rows
+        .into_iter()
+        .map(|row| (row.get(0), row.get(1)))
+        .collect();
+    let now = Utc::now();
+    let mut attempts = Vec::with_capacity(completed.len());
+    let mut connectivity = Vec::new();
+    for done in completed {
+        let Some(previous) = states.remove(&done.identity) else {
+            continue;
+        };
+        let result = &done.result;
+        let checked = parse_time(&result.checked_at).unwrap_or(now);
+        let (last_failure, last_error, last_status, last_reason) =
+            previous_streaks(previous.as_ref());
+        let failure_streak = if result.status == "unreachable" {
+            last_failure + 1
+        } else {
+            0
+        };
+        let error_streak = if result.status == "config_error" {
+            1 + if last_status == result.status
+                && last_reason == result.reason.clone().unwrap_or_default()
+            {
+                last_error
+            } else {
+                0
+            }
+        } else {
+            0
+        };
+        let delay = next_delay(result, failure_streak, error_streak, interval, max_backoff, now);
+        let next_at = now
+            + chrono::Duration::from_std(delay).unwrap_or_else(|_| chrono::Duration::seconds(60));
+        attempts.push(json!({
+            "identity": done.identity,
+            "incarnation": done.incarnation,
+            "digest": done.digest,
+            "checked_at": checked,
+            "next_at": next_at,
+            "payload": attempt_payload(result, failure_streak, error_streak),
+        }));
+        if result.valid() && (result.reachable || failure_streak >= 2) {
+            connectivity.push(json!({
+                "identity": done.identity,
+                "checked_at": checked,
+                "payload": {
+                    "reachable": result.reachable,
+                    "checkedAt": result.checked_at,
+                    "probeTarget": result.probe_target,
+                    "targets": result.targets,
+                    "engine": result.engine,
+                    "latencyMs": result.latency_ms,
+                    "status": result.status,
+                    "incarnation": done.incarnation,
+                    "configDigest": done.digest,
+                    "error": if result.reachable { Value::Null } else { Value::String("target_unreachable".into()) },
+                },
+            }));
+        }
     }
-    Ok(())
+    if !attempts.is_empty() {
+        tx.execute(
+            "INSERT INTO node_explorer_liveness_attempts(identity,incarnation,digest,checked_at,next_at,payload)
+             SELECT identity,incarnation,digest,checked_at,next_at,payload
+             FROM jsonb_to_recordset($1::jsonb) i(identity text,incarnation text,digest text,checked_at timestamptz,next_at timestamptz,payload jsonb)
+             ON CONFLICT(identity) DO UPDATE SET incarnation=EXCLUDED.incarnation,digest=EXCLUDED.digest,
+               checked_at=EXCLUDED.checked_at,next_at=EXCLUDED.next_at,payload=EXCLUDED.payload",
+            &[&json!(attempts)],
+        )
+        .await
+        .map_err(|err| format!("liveness attempt batch: {err}"))?;
+    }
+    if !connectivity.is_empty() {
+        tx.execute(
+            "WITH written AS (
+               INSERT INTO node_explorer_connectivity(identity,checked_at,payload)
+               SELECT identity,checked_at,payload
+               FROM jsonb_to_recordset($1::jsonb) i(identity text,checked_at timestamptz,payload jsonb)
+               ON CONFLICT(identity) DO UPDATE SET checked_at=EXCLUDED.checked_at,payload=EXCLUDED.payload
+               RETURNING identity,payload
+             )
+             UPDATE node_explorer_node_registry n
+             SET available=(written.payload->>'reachable')::boolean
+             FROM written
+             WHERE n.identity=written.identity
+               AND n.available IS DISTINCT FROM (written.payload->>'reachable')::boolean",
+            &[&json!(connectivity)],
+        )
+        .await
+        .map_err(|err| format!("connectivity batch: {err}"))?;
+    }
+    tx.commit()
+        .await
+        .map_err(|err| format!("commit batch: {err}"))
 }
 
 pub async fn heartbeat(owner: &Client, payload: Value) -> Result<(), String> {

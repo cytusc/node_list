@@ -7,15 +7,13 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use tokio_postgres::Client;
 
 use super::convert::{CONVERTER_VERSION, Conversion, Converted};
 use crate::domain;
 use crate::store::PgPool;
-
-pub const SCHEMA_SQL: &str = include_str!("../../db/ingestion.sql");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveOutcome {
@@ -45,6 +43,89 @@ fn render_node(source: &str, converted: &Converted) -> Result<Value, String> {
     Ok(Value::Object(node))
 }
 
+struct Pending<'a> {
+    converted: &'a Converted,
+    node: Value,
+    raw_link: String,
+    legacy_config: Option<Value>,
+}
+
+/// Validate the frozen conversion result and collapse duplicate fingerprints
+/// within one batch. The original per-node loop let the first occurrence win
+/// and only backfilled a missing `rawLink`; preserve that ordering here so
+/// batched set-based writes produce the same registry rows.
+fn prepare_nodes<'a>(source: &str, result: &'a Conversion) -> Result<Vec<Pending<'a>>, String> {
+    let mut positions = HashSet::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut by_fingerprint: HashMap<String, Pending<'a>> = HashMap::new();
+    for node in &result.nodes {
+        if node.index < 0
+            || node.index >= result.total as i32
+            || !positions.insert(node.index)
+            || node.fingerprint.len() != 64
+            || (node.raw_link.is_empty() && node.generated_link.is_empty())
+        {
+            return Err("invalid converted node".into());
+        }
+        let mut hasher = Sha256::new();
+        hasher.update(format!("{CONVERTER_VERSION}\0").as_bytes());
+        hasher.update(node.canonical.as_bytes());
+        if hex::encode(hasher.finalize()) != node.fingerprint {
+            return Err("invalid connection fingerprint".into());
+        }
+        if let Some(previous) = by_fingerprint.get_mut(&node.fingerprint) {
+            if previous.converted.canonical != node.canonical {
+                return Err("connection fingerprint collision".into());
+            }
+            if previous.raw_link.is_empty() && !node.raw_link.is_empty() {
+                previous.raw_link = node.raw_link.clone();
+                if let Some(object) = previous.node.as_object_mut() {
+                    object.insert("rawLink".into(), Value::String(node.raw_link.clone()));
+                }
+            }
+            continue;
+        }
+        let legacy_config = node
+            .canonical
+            .parse::<Value>()
+            .ok()
+            .and_then(|value| value.as_object().cloned())
+            .and_then(|material| {
+                if material.contains_key("uri") {
+                    None
+                } else {
+                    material.get("config").cloned()
+                }
+            });
+        by_fingerprint.insert(
+            node.fingerprint.clone(),
+            Pending {
+                converted: node,
+                node: render_node(source, node)?,
+                raw_link: node.raw_link.clone(),
+                legacy_config,
+            },
+        );
+        order.push(node.fingerprint.clone());
+    }
+    for rejection in &result.rejected {
+        if rejection.index < 0
+            || rejection.index >= result.total as i32
+            || !positions.insert(rejection.index)
+        {
+            return Err("invalid rejection position".into());
+        }
+        match rejection.code.as_str() {
+            "invalid" | "incomplete" | "unsupported" | "unrepresentable" => {}
+            _ => return Err("invalid rejection code".into()),
+        }
+    }
+    Ok(order
+        .into_iter()
+        .filter_map(|fingerprint| by_fingerprint.remove(&fingerprint))
+        .collect())
+}
+
 pub async fn save(
     client: &mut Client,
     pool: &Arc<PgPool>,
@@ -60,24 +141,6 @@ pub async fn save(
         || (result.nodes.len() + result.rejected.len()) as i64 != result.total
     {
         return Err("invalid source batch".into());
-    }
-    let mut positions = HashSet::new();
-    for node in &result.nodes {
-        if !positions.insert(node.index) {
-            return Err("duplicate converted position".into());
-        }
-    }
-    for rejection in &result.rejected {
-        if rejection.index < 0
-            || rejection.index >= result.total as i32
-            || !positions.insert(rejection.index)
-        {
-            return Err("invalid rejection position".into());
-        }
-        match rejection.code.as_str() {
-            "invalid" | "incomplete" | "unsupported" | "unrepresentable" => {}
-            _ => return Err("invalid rejection code".into()),
-        }
     }
 
     let tx = client
@@ -111,14 +174,6 @@ pub async fn save(
         .map_err(|err| format!("existing batch: {err}"))?
         .map(|row| row.get(0));
     if let Some(existing) = existing {
-        if existing == "complete" {
-            tx.execute(
-                "UPDATE node_explorer_source_occurrences SET current=(digest=$2) WHERE source=$1 AND current<>(digest=$2)",
-                &[&source, &digest],
-            )
-            .await
-            .map_err(|err| format!("occurrences current: {err}"))?;
-        }
         tx.execute(
             "UPDATE node_explorer_source_batches SET fetched_at=now() WHERE source=$1 AND digest=$2",
             &[&source, &digest],
@@ -134,35 +189,7 @@ pub async fn save(
         });
     }
 
-    if status == "complete" {
-        tx.execute(
-            "UPDATE node_explorer_source_occurrences SET current=false WHERE source=$1 AND current",
-            &[&source],
-        )
-        .await
-        .map_err(|err| format!("supersede occurrences: {err}"))?;
-    }
-
-    let mut nodes = Vec::with_capacity(result.nodes.len());
-    let mut seen = HashSet::new();
-    for node in &result.nodes {
-        if node.index < 0
-            || node.index >= result.total as i32
-            || !seen.insert(node.index)
-            || node.fingerprint.len() != 64
-            || (node.raw_link.is_empty() && node.generated_link.is_empty())
-        {
-            return Err("invalid converted node".into());
-        }
-        let mut hasher = Sha256::new();
-        hasher.update(format!("{CONVERTER_VERSION}\0").as_bytes());
-        hasher.update(node.canonical.as_bytes());
-        if hex::encode(hasher.finalize()) != node.fingerprint {
-            return Err("invalid connection fingerprint".into());
-        }
-        nodes.push(render_node(source, node)?);
-    }
-
+    let pending = prepare_nodes(source, result)?;
     tx.execute(
         "INSERT INTO node_explorer_source_batches(source,digest,version,status,total,accepted,rejected) VALUES($1,$2,$3,$4,$5,$6,$7)",
         &[
@@ -171,84 +198,169 @@ pub async fn save(
             &result.version,
             &status,
             &(result.total as i32),
-            &(nodes.len() as i32),
+            &(result.nodes.len() as i32),
             &(result.rejected.len() as i32),
         ],
     )
     .await
     .map_err(|err| format!("batch insert: {err}"))?;
 
-    for (index, converted) in result.nodes.iter().enumerate() {
-        let mut id = format!("src1:{}", converted.fingerprint);
-        let found: Option<(String, String)> = tx
-            .query_opt(
-                "SELECT identity,canonical FROM node_explorer_source_connections WHERE version=$1 AND fingerprint=$2",
-                &[&result.version, &converted.fingerprint],
+    let mut claimed = HashSet::<String>::new();
+    for chunk in pending.chunks(500) {
+        let keys: Vec<&str> = chunk
+            .iter()
+            .map(|entry| entry.converted.fingerprint.as_str())
+            .collect();
+        let known_rows = tx
+            .query(
+                "SELECT fingerprint,identity,canonical FROM node_explorer_source_connections
+                 WHERE version=$1 AND fingerprint=ANY($2::text[])",
+                &[&result.version, &keys],
             )
             .await
-            .map_err(|err| format!("connection lookup: {err}"))?
-            .map(|row| (row.get(0), row.get(1)));
-        match found {
-            Some((identity, canonical)) => {
-                if canonical != converted.canonical {
+            .map_err(|err| format!("connection lookup: {err}"))?;
+        let mut known = HashMap::<String, (String, String)>::new();
+        for row in known_rows {
+            known.insert(row.get(0), (row.get(1), row.get(2)));
+        }
+        for entry in chunk {
+            if let Some((_, canonical)) = known.get(&entry.converted.fingerprint) {
+                if canonical != &entry.converted.canonical {
                     return Err("connection fingerprint collision".into());
                 }
-                id = identity;
-            }
-            None => {
-                // Adopt only one byte-equivalent strict-config legacy record.
-                if let Some(material) = converted
-                    .canonical
-                    .parse::<Value>()
-                    .ok()
-                    .and_then(|value| value.as_object().cloned())
-                {
-                    if !material.contains_key("uri") {
-                        if let Some(config) = material.get("config") {
-                            let rows = tx
-                                .query(
-                                    "SELECT r.identity FROM node_explorer_node_registry r WHERE md5(((r.node->'rawConfig')-'name'-'sub_tag')::text)=md5($1::jsonb::text) AND (r.node->'rawConfig')-'name'-'sub_tag'=$1::jsonb AND NOT EXISTS(SELECT 1 FROM node_explorer_source_connections c WHERE c.identity=r.identity) ORDER BY r.identity LIMIT 2",
-                                    &[config],
-                                )
-                                .await
-                                .map_err(|err| format!("legacy adoption: {err}"))?;
-                            if rows.len() == 1 {
-                                id = rows[0].get(0);
-                            }
-                        }
-                    }
-                }
-                tx.execute(
-                    "INSERT INTO node_explorer_node_registry(identity,node,available) VALUES($1,$2,false) ON CONFLICT(identity) DO NOTHING",
-                    &[&id, &nodes[index]],
-                )
-                .await
-                .map_err(|err| format!("registry insert: {err}"))?;
-                tx.execute(
-                    "INSERT INTO node_explorer_source_connections(version,fingerprint,canonical,identity) VALUES($1,$2,$3,$4)",
-                    &[&result.version, &converted.fingerprint, &converted.canonical, &id],
-                )
-                .await
-                .map_err(|err| format!("connection insert: {err}"))?;
             }
         }
 
+        let legacy: Vec<Value> = chunk
+            .iter()
+            .filter(|entry| {
+                !known.contains_key(&entry.converted.fingerprint) && entry.legacy_config.is_some()
+            })
+            .map(|entry| {
+                json!({
+                    "fp": entry.converted.fingerprint.clone(),
+                    "config": entry.legacy_config.clone(),
+                })
+            })
+            .collect();
+        let mut adopted = HashMap::<String, Vec<String>>::new();
+        if !legacy.is_empty() {
+            let rows = tx
+                .query(
+                    r#"WITH matches AS (
+                        SELECT i.fp, r.identity
+                        FROM jsonb_to_recordset($1::jsonb) i(fp text, config jsonb)
+                        CROSS JOIN LATERAL (
+                          SELECT r.identity FROM node_explorer_node_registry r
+                          WHERE md5(((r.node->'rawConfig')-'name'-'sub_tag')::text)=md5(i.config::text)
+                            AND (r.node->'rawConfig')-'name'-'sub_tag'=i.config
+                            AND NOT EXISTS (
+                              SELECT 1 FROM node_explorer_source_connections c WHERE c.identity=r.identity
+                            )
+                          ORDER BY r.identity LIMIT 2
+                        ) r
+                      )
+                      SELECT fp, identity FROM matches"#,
+                    &[&json!(legacy)],
+                )
+                .await
+                .map_err(|err| format!("legacy adoption: {err}"))?;
+            for row in rows {
+                adopted
+                    .entry(row.get::<_, String>(0))
+                    .or_default()
+                    .push(row.get::<_, String>(1));
+            }
+        }
+
+        let mut rows = Vec::with_capacity(chunk.len());
+        for entry in chunk {
+            let fingerprint = entry.converted.fingerprint.clone();
+            let known_row = known.get(&fingerprint);
+            let identity = if let Some((identity, _)) = known_row {
+                identity.clone()
+            } else if let Some(candidates) = adopted.get(&fingerprint) {
+                if candidates.len() == 1 && !claimed.contains(&candidates[0]) {
+                    candidates[0].clone()
+                } else {
+                    format!("src1:{fingerprint}")
+                }
+            } else {
+                format!("src1:{fingerprint}")
+            };
+            if known_row.is_none() {
+                if !claimed.insert(identity.clone()) {
+                    return Err("connection identity collision".into());
+                }
+            }
+            rows.push((
+                identity,
+                fingerprint,
+                entry.converted.canonical.clone(),
+                entry.node.clone(),
+                entry.raw_link.clone(),
+                known_row.is_none(),
+            ));
+        }
+        let fresh: Vec<Value> = rows
+            .iter()
+            .filter(|row| row.5)
+            .map(|row| json!({"identity": row.0.clone(), "node": row.3.clone()}))
+            .collect();
+        if !fresh.is_empty() {
+            tx.execute(
+                "INSERT INTO node_explorer_node_registry(identity,node,available)
+                 SELECT identity,node,false
+                 FROM jsonb_to_recordset($1::jsonb) i(identity text,node jsonb)
+                 ORDER BY identity ON CONFLICT(identity) DO NOTHING",
+                &[&json!(fresh)],
+            )
+            .await
+            .map_err(|err| format!("registry insert: {err}"))?;
+        }
+        let connections: Vec<Value> = rows
+            .iter()
+            .filter(|row| row.5)
+            .map(|row| {
+                json!({
+                    "identity": row.0.clone(),
+                    "fingerprint": row.1.clone(),
+                    "canonical": row.2.clone(),
+                })
+            })
+            .collect();
+        if !connections.is_empty() {
+            tx.execute(
+                "INSERT INTO node_explorer_source_connections(version,fingerprint,canonical,identity)
+                 SELECT $2,fingerprint,canonical,identity
+                 FROM jsonb_to_recordset($1::jsonb) i(identity text,fingerprint text,canonical text)
+                 ORDER BY identity ON CONFLICT DO NOTHING",
+                &[&json!(connections), &result.version],
+            )
+            .await
+            .map_err(|err| format!("connection insert: {err}"))?;
+        }
         // Keep the first complete config and URI. The WHERE guard avoids
         // rewriting the whole node JSON on every refresh when rawLink is
         // already present or the source did not provide one.
-        tx.execute(
-            "UPDATE node_explorer_node_registry SET node=node || jsonb_build_object('rawLink',$2::text)
-             WHERE identity=$1 AND coalesce(node->>'rawLink','')='' AND $2<>''",
-            &[&id, &converted.raw_link],
-        )
-        .await
-        .map_err(|err| format!("raw link update: {err}"))?;
-        tx.execute(
-            "INSERT INTO node_explorer_source_occurrences(source,digest,position,identity,name) VALUES($1,$2,$3,$4,$5)",
-            &[&source, &digest, &converted.index, &id, &converted.name],
-        )
-        .await
-        .map_err(|err| format!("occurrence insert: {err}"))?;
+        let links: Vec<Value> = rows
+            .iter()
+            .filter(|row| !row.4.is_empty())
+            .map(|row| json!({"identity": row.0.clone(), "raw_link": row.4.clone()}))
+            .collect();
+        if !links.is_empty() {
+            tx.execute(
+                "UPDATE node_explorer_node_registry r
+                 SET node=r.node || jsonb_build_object('rawLink', i.raw_link)
+                 FROM jsonb_to_recordset($1::jsonb) i(identity text, raw_link text)
+                 WHERE r.identity=i.identity
+                   AND coalesce(r.node->>'rawLink','')=''
+                   AND i.raw_link<>''",
+                &[&json!(links)],
+            )
+            .await
+            .map_err(|err| format!("raw link update: {err}"))?;
+        }
     }
 
     tx.commit().await.map_err(|err| format!("commit: {err}"))?;
@@ -260,25 +372,6 @@ pub async fn save(
         _ => SaveOutcome::Complete,
     })
 }
-
-const KEEP_SQL: &str = r#"
-WITH keep AS (
-  SELECT digest FROM (
-    SELECT digest FROM node_explorer_source_batches
-    WHERE source=$1
-    ORDER BY fetched_at DESC, digest DESC
-    LIMIT $2
-  ) newest
-  UNION
-  SELECT digest FROM node_explorer_source_occurrences
-  WHERE source=$1 AND current
-),
-old AS (
-  SELECT b.digest FROM node_explorer_source_batches b
-  WHERE b.source=$1
-    AND NOT EXISTS (SELECT 1 FROM keep WHERE keep.digest=b.digest)
-)
-"#;
 
 fn spawn_prune(pool: &Arc<PgPool>, source: &str) {
     let pool = pool.clone();
@@ -295,9 +388,8 @@ fn spawn_prune(pool: &Arc<PgPool>, source: &str) {
     });
 }
 
-/// Keeps the newest N batches plus the digest that currently feeds the live
-/// view. Without this the 2C2G host accumulates every historical occurrence
-/// of every 2–3万-node subscription refresh.
+/// Keeps the newest N batches for each source. Without this the 2C2G host
+/// accumulates every historical source refresh forever.
 async fn prune(client: &mut Client, source: &str) {
     let keep = crate::config::var("SOURCE_BATCH_RETENTION")
         .and_then(|v| v.parse::<i64>().ok())
@@ -320,13 +412,14 @@ async fn prune(client: &mut Client, source: &str) {
         .await
         .map_err(|err| format!("prune lock: {err}"))?;
         tx.execute(
-            &format!("{KEEP_SQL}DELETE FROM node_explorer_source_occurrences o USING old WHERE o.source=$1 AND o.digest=old.digest"),
-            &[&source, &keep],
-        )
-        .await
-        .map_err(|err| format!("prune occurrences: {err}"))?;
-        tx.execute(
-            &format!("{KEEP_SQL}DELETE FROM node_explorer_source_batches b USING old WHERE b.source=$1 AND b.digest=old.digest"),
+            "WITH old AS (
+               SELECT digest FROM node_explorer_source_batches
+               WHERE source=$1
+               ORDER BY fetched_at DESC, digest DESC
+               OFFSET $2
+             )
+             DELETE FROM node_explorer_source_batches b
+             USING old WHERE b.source=$1 AND b.digest=old.digest",
             &[&source, &keep],
         )
         .await
@@ -368,17 +461,61 @@ pub async fn mark_stopped(client: &Client) {
         .await;
 }
 
-/// Source names that currently have at least one accepted occurrence.
-pub async fn source_identities(client: &Client) -> Result<HashMap<String, i64>, String> {
-    let rows = client
-        .query(
-            "SELECT source,count(*) FROM node_explorer_source_occurrences WHERE current GROUP BY source",
-            &[],
-        )
-        .await
-        .map_err(|err| format!("source stats: {err}"))?;
-    Ok(rows
-        .into_iter()
-        .map(|row| (row.get(0), row.get(1)))
-        .collect())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn converted(index: i32, name: &str, raw_link: &str) -> Converted {
+        let config = json!({"type": "socks5", "server": "127.0.0.1", "port": 1080});
+        let canonical = json!({"config": config}).to_string();
+        let mut hasher = Sha256::new();
+        hasher.update(format!("{CONVERTER_VERSION}\0").as_bytes());
+        hasher.update(canonical.as_bytes());
+        Converted {
+            index,
+            fingerprint: hex::encode(hasher.finalize()),
+            canonical,
+            config,
+            name: name.into(),
+            raw_link: raw_link.into(),
+            generated_link: String::new(),
+        }
+    }
+
+    fn conversion(nodes: Vec<Converted>) -> Conversion {
+        Conversion {
+            version: CONVERTER_VERSION.into(),
+            total: nodes.len() as i64,
+            nodes,
+            rejected: vec![],
+        }
+    }
+
+    #[test]
+    fn prepare_collapses_duplicate_fingerprints_and_backfills_raw_link() {
+        let mut first = converted(0, "first", "");
+        first.generated_link = "socks5://127.0.0.1:1080#first".into();
+        let nodes = vec![
+            first,
+            converted(1, "second", "socks5://127.0.0.1:1080#second"),
+        ];
+        let batch = conversion(nodes);
+        let pending = prepare_nodes("source", &batch).expect("prepare");
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].raw_link, "socks5://127.0.0.1:1080#second");
+        assert_eq!(pending[0].node["name"], "first");
+        assert_eq!(pending[0].node["rawLink"], "socks5://127.0.0.1:1080#second");
+    }
+
+    #[test]
+    fn prepare_rejects_invalid_fingerprint() {
+        let mut node = converted(0, "a", "socks5://127.0.0.1:1080#a");
+        node.fingerprint = "0".repeat(64);
+        let batch = conversion(vec![node]);
+        let result = prepare_nodes("source", &batch);
+        assert_eq!(
+            result.err().as_deref(),
+            Some("invalid connection fingerprint")
+        );
+    }
 }

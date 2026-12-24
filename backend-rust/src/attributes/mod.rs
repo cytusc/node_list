@@ -15,13 +15,6 @@ use crate::collector::{IppureClient, IppureResult};
 use crate::ipcheck::{self, Evidence};
 use crate::store::{PgPool, PgSettings};
 
-const SCHEMA_SQL: &str = r#"
-CREATE TABLE IF NOT EXISTS node_explorer_ip_attributes(ip text PRIMARY KEY,checked_at timestamptz NOT NULL,payload jsonb NOT NULL);
-CREATE TABLE IF NOT EXISTS node_explorer_attribute_attempts(ip text PRIMARY KEY,checked_at timestamptz NOT NULL,next_at timestamptz NOT NULL);
-CREATE INDEX IF NOT EXISTS node_explorer_attribute_due ON node_explorer_attribute_attempts(next_at,ip);
-CREATE TABLE IF NOT EXISTS node_explorer_attribute_limits(provider text PRIMARY KEY,next_at timestamptz NOT NULL);
-"#;
-
 const ELIGIBLE: &str = r#"n.available AND e.ip<>'' AND e.payload->>'verified'='true' AND coalesce(e.payload->>'error','')=''
  AND e.payload->>'incarnation'=n.incarnation AND e.payload->>'ip'=e.ip
  AND pg_input_is_valid(e.ip,'inet') AND e.ip !~ '/' AND e.ip !~ '%'
@@ -98,10 +91,6 @@ pub async fn acquire(pool: &Arc<PgPool>) -> Result<tokio_postgres::Client, Strin
     if !locked {
         return Err("exit-attributes already running".into());
     }
-    client
-        .batch_execute(SCHEMA_SQL)
-        .await
-        .map_err(|err| format!("schema: {err}"))?;
     Ok(client)
 }
 
