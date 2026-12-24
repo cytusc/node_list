@@ -1,0 +1,222 @@
+{
+  "version": "strict-v2/sub-store-2.44.2",
+  "notes": "M2.1 转换器契约冻结输入。全部凭据为合成值，IP 使用 RFC 5737 文档地址；期望输出见 contract-expected.json，由 services/node-source-converter/contract.mjs 针对旧 Node 参考实现生成。",
+  "cases": [
+    {
+      "id": "http_config_variants",
+      "note": "HTTP 配置：名称/sub_tag 不影响指纹；认证/TLS 改变指纹；udp:true 是默认值；sni/skip-cert-verify:true/未知嵌套字段按 unrepresentable 拒绝",
+      "request": {
+        "items": [
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "name": "one" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "name": "two", "sub_tag": "x" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "udp": true } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "password": "a" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "username": "a" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "tls": true } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "sni": "x" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "skip-cert-verify": true } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "unknown": { "name": "a" } } }
+        ]
+      }
+    },
+    {
+      "id": "http_ipv6_credentials",
+      "note": "IPv6 与需转义的用户名/密码；HTTPS 默认端口省略场景用显式 8080",
+      "request": {
+        "items": [
+          { "rawConfig": { "type": "http", "server": "2001:db8::1", "port": 8080, "tls": true, "username": "a@b", "password": "p:/#?" } },
+          { "rawConfig": { "type": "http", "server": "198.51.100.7", "port": 443, "tls": true, "name": "tls-default-port" } },
+          { "rawConfig": { "type": "http", "server": "198.51.100.7", "port": 80, "name": "plain-default-port" } }
+        ]
+      }
+    },
+    {
+      "id": "socks5_empty_auth",
+      "note": "SOCKS5 空字符串账号密码与缺省视为同一身份；显式凭据改变指纹",
+      "request": {
+        "items": [
+          { "rawConfig": { "type": "socks5", "server": "192.0.2.1", "port": 1080 } },
+          { "rawConfig": { "type": "socks5", "server": "192.0.2.1", "port": 1080, "username": "", "password": "" } },
+          { "rawConfig": { "type": "socks5", "server": "192.0.2.1", "port": 1080, "username": "u", "password": "p" } },
+          { "rawConfig": { "type": "socks5", "server": "2001:db8::2", "port": 1080, "username": "u", "password": "p" } }
+        ]
+      }
+    },
+    {
+      "id": "vless_uri_spellings",
+      "note": "同一 VLESS 出站的三种 URI 拼写（片段/非传输查询参数不同）与等价 Clash YAML 收敛到同一指纹；originalEvidence 保留原始字节",
+      "request": {
+        "items": [
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx&unknown=a#first" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx&unknown=a#second" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx&unknown=b#first" },
+          {
+            "rawConfig": {
+              "type": "vless",
+              "server": "example.com",
+              "port": 443,
+              "uuid": "11111111-1111-4111-8111-111111111111",
+              "tls": true,
+              "network": "ws",
+              "ws-opts": { "path": "/x" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "yaml_and_json_subscriptions",
+      "note": "多节点 Clash YAML 文本与 JSON 订阅文本，保留输入顺序与索引",
+      "request": {
+        "text": "proxies:\n  - name: yaml-http\n    type: http\n    server: 192.0.2.10\n    port: 8080\n  - name: yaml-vless\n    type: vless\n    server: example.com\n    port: 443\n    uuid: 11111111-1111-4111-8111-111111111111\n    tls: true\n    network: ws\n    ws-opts:\n      path: /x\n  - name: yaml-bad\n    type: vless\n    server: example.com\n    port: 443\n"
+    }
+  },
+  {
+      "id": "json_subscription_text",
+      "note": "JSON 形态的 proxies 订阅文本",
+      "request": {
+        "text": "{\"proxies\":[{\"type\":\"http\",\"server\":\"192.0.2.11\",\"port\":8080},{\"type\":\"vless\",\"server\":\"example.com\",\"port\":443,\"uuid\":\"11111111-1111-4111-8111-111111111111\",\"tls\":true,\"network\":\"ws\",\"ws-opts\":{\"path\":\"/x\"}}]}"
+      }
+    },
+    {
+      "id": "base64_subscription_text",
+      "note": "Base64 订阅文本含有效 URI、非法行与重复节点；行顺序即索引",
+      "request": {
+        "text": "aHR0cDovLzE5Mi4wLjIuMTI6ODA4MCNuCm5vdC1hLWxpbmsKdmxlc3M6Ly8xMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTFAZXhhbXBsZS5jb206NDQzP3NlY3VyaXR5PXRscyZ0eXBlPXdzJnBhdGg9JTJGeCNi"
+      }
+    },
+    {
+      "id": "protocol_matrix",
+      "note": "协议与传输矩阵：ss/trojan/vless(grpc,reality)/hysteria2/tuic/anytls/vmess 均保留原始链接",
+      "request": {
+        "items": [
+          { "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443#ss" },
+          { "rawLink": "trojan://pass@example.com:443?sni=s.example#t" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=grpc&serviceName=svc#v" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=abcd&sni=s.example#r" },
+          { "rawLink": "hysteria2://pass@example.com:443?sni=s.example#h" },
+          { "rawLink": "tuic://11111111-1111-4111-8111-111111111111:pass@example.com:443?sni=s.example#u" },
+          { "rawLink": "anytls://pass@example.com:443?sni=s.example#a" },
+          { "rawLink": "vmess://eyJ2IjoiMiIsInBzIjoidiIsImFkZCI6ImV4YW1wbGUuY29tIiwicG9ydCI6IjQ0MyIsImlkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwiYWlkIjoiMCIsIm5ldCI6IndzIiwicGF0aCI6Ii94IiwidGxzIjoidGxzIiwic25pIjoicy5leGFtcGxlIn0=" },
+          { "rawLink": "http://user:pass@198.51.100.20:8080#h" },
+          { "rawLink": "https://user@[2001:db8::3]:8443#hs" }
+        ]
+      }
+    },
+    {
+      "id": "ss_plugin_and_unknown_query",
+      "note": "SS 插件参数改变身份；不改变出站字段的未知查询参数不拆分身份",
+      "request": {
+        "items": [
+          { "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443#ss" },
+          { "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443?plugin=v2ray-plugin%3Btls#ss" },
+          { "rawLink": "ss://YWVzLTEyOC1nY206cGFzcw@example.com:443?unknown=1#ss" }
+        ]
+      }
+    },
+    {
+      "id": "rejections",
+      "note": "拒绝原因矩阵（以旧实现输出为准）：不可解析 URI、未知协议类型、带 query/路径的 HTTP URL 为 invalid；缺字段/端口越界/缺 SSH 凭据为 incomplete；_ 前缀字段为 unsupported；空白 server、扩展字段与配置不一致为 unrepresentable；顺序与 code 为契约",
+      "request": {
+        "items": [
+          { "rawLink": "invalid" },
+          { "rawLink": "not-a-link" },
+          { "rawConfig": { "type": "vless", "server": "x.example", "port": 443 } },
+          { "rawConfig": { "type": "foo", "server": "x.example", "port": 443 } },
+          { "rawConfig": { "type": "http", "server": "  ", "port": 8080 } },
+          { "rawConfig": { "type": "http", "server": "x.example", "port": 0 } },
+          { "rawConfig": { "type": "http", "server": "x.example", "port": 65536 } },
+          { "rawConfig": { "type": "ssh", "server": "x.example", "port": 22 } },
+          { "rawLink": "http://192.0.2.1:8080/?x=1" },
+          { "rawLink": "http://192.0.2.1:8080/abc" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "_ca": "/etc/passwd" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "unknown": "retain" }, "rawLink": "http://192.0.2.1:8080" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "nested": { "_hidden": true } } }
+        ]
+      }
+    },
+    {
+      "id": "conflicts_and_evidence",
+      "note": "同时携带 rawConfig 与 rawLink 的样本在当前参考实现下均 conflict=true（包括语义相同的链接）：rawLink 清空、originalEvidence 保留原值、使用生成链接；单边输入不受影响",
+      "request": {
+        "items": [
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 }, "rawLink": "http://different.example:8080#raw" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 }, "rawLink": "invalid" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 }, "rawLink": "http://192.0.2.1:8080#same" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 }, "rawLink": "http://192.0.2.1:8080#other" }
+        ]
+      }
+    },
+    {
+      "id": "name_precedence",
+      "note": "name 实际只取 item.name：rawConfig 的 name 与 URI 片段名在 clean() 时被剥离，结果为空字符串",
+      "request": {
+        "items": [
+          { "name": "custom-name", "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx#frag" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx#frag" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "name": "cfg-name" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 } }
+        ]
+      }
+    },
+    {
+      "id": "http_uri_yaml_convergence",
+      "note": "HTTP 的 URI 与 Clash YAML 两种来源指纹一致，且生成的 HTTP 链接可再次解析",
+      "request": {
+        "items": [
+          { "rawLink": "http://192.0.2.1:8080#h" },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080 } }
+        ]
+      }
+    },
+    {
+      "id": "normalization_numeric_and_defaults",
+      "note": "规范化细节：字符串端口被规范化成数字后与原始配置不一致（unrepresentable）；Sub-Store 默认字段 packet-encoding(空或 xudp)/skip-cert-verify:false/udp:true 被剥离且不改变指纹；rawConfig 出现 _ 前缀内部字段直接 unsupported；VLESS alpn 保留并进入 canonical（键按字节序排序）",
+      "request": {
+        "items": [
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": "8080" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "packet-encoding": "xudp", "skip-cert-verify": false } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "packet-encoding": "" } },
+          { "rawConfig": { "type": "http", "server": "192.0.2.1", "port": 8080, "skip-cert-verify": false } },
+          { "rawConfig": { "type": "socks5", "server": "192.0.2.1", "port": "1080", "udp": true, "skip-cert-verify": false, "_h2": false } },
+          { "rawConfig": { "type": "vless", "server": "example.com", "port": 443, "uuid": "11111111-1111-4111-8111-111111111111", "tls": true, "network": "ws", "ws-opts": { "path": "/x" }, "alpn": ["h2", "http/1.1"] } }
+        ]
+      }
+    },
+    {
+      "id": "generated_link_roundtrip",
+      "note": "HTTP/HTTPS/SOCKS5 生成链接再次作为 rawLink 导入，指纹与原始 rawConfig 完全一致，且原始链接被保留",
+      "request": {
+        "items": [
+          { "rawLink": "https://a%40b:p%3A%2F%23%3F@[2001:db8::1]:8080/" },
+          { "rawLink": "http://192.0.2.1:8080/" },
+          { "rawLink": "socks://Og%3D%3D@192.0.2.1:1080#x" }
+        ]
+      }
+    },
+    {
+      "id": "cross_chunk_duplicates",
+      "note": "跨分块重复项：同一节点不同片段/未知参数产生相同指纹；分块处理并合并索引的结果需与整批一致",
+      "chunkSize": 2,
+      "request": {
+        "items": [
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx#a1" },
+          { "rawLink": "invalid" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx&unknown=1#a2" },
+          { "rawLink": "trojan://pass@example.com:443?sni=s.example#t" },
+          { "rawLink": "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fx#a3" }
+        ]
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "id": "items_limit",
+      "note": "items 超过 20000 条时 convertBatch 抛出 input-limit",
+      "kind": "items-limit",
+      "count": 20001,
+      "expectedError": "input-limit"
+    }
+  ]
+}
