@@ -1,8 +1,9 @@
 //! HTTP surface: same paths, status codes and bodies as the PHP API.
 //!
-//! Everything that is not `/api/*` is the built frontend, served from
-//! `public/`. The SPA routes `/`, `/services` and `/login` map to `index.html`;
-//! unknown files fall back to the Go `http.FileServer` 404 body.
+//! The API only serves `/api/*`. Pages and static assets belong to the
+//! independent Web service (`deploy/web`), which proxies `/api` here. Unknown
+//! API paths and method mismatches keep the existing JSON error body; any
+//! other path returns the plain 404 used by the old Go file server.
 
 pub mod country;
 pub mod ipclass;
@@ -13,7 +14,6 @@ pub mod session;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -41,7 +41,6 @@ pub struct ApiConfig {
     pub cookie_secure: bool,
     pub limits: results::Limits,
     pub open: OpenApi,
-    pub static_dir: PathBuf,
     pub results_cache_ms: u64,
 }
 
@@ -84,10 +83,6 @@ impl ApiConfig {
                 app_id: crate::config::env("OPEN_API_APP_ID", ""),
                 secret: crate::config::env("OPEN_API_SECRET", ""),
             },
-            static_dir: PathBuf::from(crate::config::env(
-                "PUBLIC_DIR",
-                &crate::config::root().join("public").to_string_lossy(),
-            )),
             // The result view is read far more often than the probe services
             // update it. A short shared cache keeps a low-spec host from
             // re-reading the whole facts view on every UI request. Five
@@ -838,10 +833,6 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/api/open/v1/nodes", get(open_nodes))
         .route("/api/downloads", any(download_unavailable))
         .route("/api/download", any(download_unavailable))
-        .route("/", get(static_index))
-        .route("/services", get(static_index))
-        .route("/settings", get(static_index))
-        .route("/login", get(static_index))
         // PHP's catch-all route also swallows method mismatches, so POST to a
         // GET-only endpoint is "接口不存在。" rather than axum's bare 405.
         .method_not_allowed_fallback(fallback)
@@ -927,25 +918,6 @@ async fn download_unavailable() -> Response {
     error_response(StatusCode::NOT_FOUND, "订阅下载暂不可用。", "", false)
 }
 
-fn static_response(body: Vec<u8>, content_type: &str, cache: Option<&str>) -> Response {
-    let mut builder = Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, content_type);
-    if let Some(cache) = cache {
-        builder = builder.header(header::CACHE_CONTROL, cache);
-    }
-    builder
-        .body(Body::from(body))
-        .unwrap_or_else(|_| Response::new(Body::empty()))
-}
-
-async fn index_response(dir: &PathBuf) -> Response {
-    match tokio::fs::read(dir.join("index.html")).await {
-        Ok(body) => static_response(body, "text/html; charset=utf-8", Some("no-cache")),
-        Err(_) => plain_404(),
-    }
-}
-
 fn plain_404() -> Response {
     Response::builder()
         .status(StatusCode::NOT_FOUND)
@@ -955,33 +927,7 @@ fn plain_404() -> Response {
         .unwrap_or_else(|_| Response::new(Body::empty()))
 }
 
-async fn static_index(State(state): State<Arc<AppState>>) -> Response {
-    index_response(&state.cfg.static_dir).await
-}
-
-fn content_type_for(path: &str) -> &'static str {
-    match path
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_ascii_lowercase())
-    {
-        Some(ext) if ext == "html" => "text/html; charset=utf-8",
-        Some(ext) if ext == "js" || ext == "mjs" => "text/javascript; charset=utf-8",
-        Some(ext) if ext == "css" => "text/css; charset=utf-8",
-        Some(ext) if ext == "json" => "application/json; charset=utf-8",
-        Some(ext) if ext == "svg" => "image/svg+xml",
-        Some(ext) if ext == "png" => "image/png",
-        Some(ext) if ext == "jpg" || ext == "jpeg" => "image/jpeg",
-        Some(ext) if ext == "webp" => "image/webp",
-        Some(ext) if ext == "ico" => "image/x-icon",
-        Some(ext) if ext == "woff2" => "font/woff2",
-        Some(ext) if ext == "woff" => "font/woff",
-        Some(ext) if ext == "txt" => "text/plain; charset=utf-8",
-        Some(ext) if ext == "map" => "application/json; charset=utf-8",
-        _ => "application/octet-stream",
-    }
-}
-
-async fn fallback(State(state): State<Arc<AppState>>, method: Method, uri: Uri) -> Response {
+async fn fallback(uri: Uri) -> Response {
     let path = uri.path();
     if path.starts_with("/api/") {
         return error_response(
@@ -991,28 +937,9 @@ async fn fallback(State(state): State<Arc<AppState>>, method: Method, uri: Uri) 
             path.starts_with("/api/open/"),
         );
     }
-    if !matches!(method, Method::GET | Method::HEAD) {
-        return plain_404();
-    }
-    if matches!(path, "/" | "/services" | "/settings" | "/login") {
-        return index_response(&state.cfg.static_dir).await;
-    }
-    let relative = path.trim_start_matches('/');
-    if relative.is_empty()
-        || relative
-            .split('/')
-            .any(|segment| segment == ".." || segment.contains('\\'))
-    {
-        return plain_404();
-    }
-    let file = state.cfg.static_dir.join(relative);
-    match tokio::fs::metadata(&file).await {
-        Ok(meta) if meta.is_file() => match tokio::fs::read(&file).await {
-            Ok(body) => static_response(body, content_type_for(path), None),
-            Err(_) => plain_404(),
-        },
-        _ => plain_404(),
-    }
+    // Pages are owned by the independent Web service; the API has no static
+    // files and answers every other path with the same plain 404 as before.
+    plain_404()
 }
 
 #[cfg(test)]

@@ -35,12 +35,39 @@ services:
       OPEN_API_SECRET: ${OPEN_API_SECRET:-}
       API_HOST: 0.0.0.0
       API_PORT: "3001"
-      PUBLIC_DIR: /app/public
       RESULTS_CACHE_MS: ${RESULTS_CACHE_MS:-5000}
       API_DEFAULT_LIMIT: ${API_DEFAULT_LIMIT:-50}
       API_MAX_LIMIT: ${API_MAX_LIMIT:-200}
+    # API 只在内网给 Web 反代访问，不再直接对宿主发布端口。
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3001/api/health]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+  # 独立 Web 入口：静态前端 + /api 反代；可单独升级而不重建任何 Rust 服务。
+  node-explorer-web:
+    image: ghcr.io/cytusc/node_list-web:${WEB_IMAGE_TAG:-rust-latest}
+    restart: unless-stopped
+    init: true
+    mem_limit: ${WEB_MEM_LIMIT:-32m}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default]
+    depends_on:
+      node-explorer:
+        condition: service_healthy
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3001}:3001"
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3001}:8080"
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/api/health]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
   source-ingest:
     <<: *app
     command: [node-source]

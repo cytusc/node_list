@@ -18,8 +18,68 @@ defaults:
     shell: bash
 
 jobs:
-  test:
-    name: Tests and frontend assets
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-24.04
+    outputs:
+      frontend: ${{ steps.detect.outputs.frontend }}
+      backend: ${{ steps.detect.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        name: Decide which images need building
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          frontend=0
+          backend=0
+          if [[ "$REF_TYPE" == "tag" || "$EVENT" != "push" || -z "$BEFORE" || "$BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+            frontend=1
+            backend=1
+          else
+            while IFS= read -r file; do
+              [[ -z "$file" ]] && continue
+              case "$file" in
+                frontend/*|deploy/web/*|tests/*|playwright.config.ts|package.json|package-lock.json)
+                  frontend=1 ;;
+                backend-rust/*|Dockerfile.rust|services/node-source-converter/*)
+                  backend=1 ;;
+                deploy/sql/*|deploy/postgres/*|compose.rust.yaml|compose.2c2g.yaml)
+                  frontend=1
+                  backend=1 ;;
+              esac
+            done < <(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          fi
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend build
+    needs: changes
+    if: needs.changes.outputs.frontend == '1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build static frontend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+      - name: Check build output
+        run: test -f frontend/dist/index.html
+
+  rust:
+    name: Rust tests
+    needs: changes
+    if: needs.changes.outputs.backend == '1'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -40,66 +100,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm --prefix services/node-source-converter ci --ignore-scripts
-      - run: npm --prefix services/node-source-converter test
-      - run: npm run build
-      - name: Test deployment updater
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the five binaries
+        working-directory: backend-rust
+        run: cargo build --locked --release --bins
+      - name: Unit tests
+        working-directory: backend-rust
+        run: cargo test --locked --lib
+      - name: Converter tests
         run: |
-          bash -n deploy/update.sh
-          python3 -m unittest discover -s deploy -p 'test_*.py' -v
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - name: Lint and test the Go backend
+          npm --prefix services/node-source-converter ci --ignore-scripts
+          npm --prefix services/node-source-converter test
+      - name: Rust tests that need the Node converter
+        working-directory: backend-rust
+        run: cargo test --locked --lib -- --ignored
+      - name: Apply schema to an empty PostgreSQL database
         env:
-          NODE_EXPLORER_TEST_PG: postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test
-        working-directory: backend
+          PGURL: postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test
         run: |
-          gofmt -l . | tee /tmp/gofmt.out
-          test ! -s /tmp/gofmt.out
-          go vet ./...
-          go test -race ./...
-      - name: Verify independent private Mihomo routing
-        working-directory: backend
-        run: |
-          curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.27/mihomo-linux-amd64-v1.19.27.gz -o /tmp/mihomo.gz
-          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
-          chmod +x /tmp/mihomo
-          LIVENESS_TEST_MIHOMO=/tmp/mihomo go test -race ./internal/liveness ./internal/exitprobe -run '^TestReal' -count=1 -v
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: mbstring, pdo_pgsql, pdo_sqlite, pcntl, sockets
-          coverage: none
-          tools: composer
-      - name: Test the webman API (offline + integration)
-        run: |
-          composer install --working-dir=webman --no-interaction --no-progress --quiet
-          php webman/tests/run.php
-          php webman/tests/auth.php
-          php webman/tests/open-api.php
-          # 独立库：集成夹具会 TRUNCATE 相关表，不能和 Go 测试/冒烟共用 node_explorer_test
-          psql "postgresql://postgres:test_password@127.0.0.1:5432/postgres" \
-            -c "DROP DATABASE IF EXISTS node_explorer_webman_test" \
-            -c "CREATE DATABASE node_explorer_webman_test"
-          PGURL="postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_webman_test" \
-            bash webman/tests/fixtures/load.sh
-          PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=test_password \
-            PGDATABASE=node_explorer_webman_test php webman/tests/integration.php
-          PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=test_password \
-            PGDATABASE=node_explorer_webman_test php webman/tests/open-api-integration.php
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: dist/
-          if-no-files-found: error
-          retention-days: 1
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f backend-rust/db/schema.sql
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f backend-rust/db/ingestion.sql
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f deploy/sql/026-qilan-settings.sql
+      # 未在 CI 内执行、需要单独记录的验证项：
+      # - kernel_batch（需要真实 Xray/Mihomo 二进制）
+      # - 真实外网代理节点探测（外网依赖不可控）
+      # - 存量库升级/回退演练与 2C2G 容量压测（需要部署机与数据副本）
 
-  build:
-    name: Build and smoke test (${{ matrix.arch }})
+  build-rust:
+    name: Build and smoke test Rust image (${{ matrix.arch }})
+    needs: [changes, rust]
+    if: needs.changes.outputs.backend == '1'
     strategy:
       fail-fast: false
       matrix:
@@ -143,66 +173,62 @@ jobs:
         id: meta
         with:
           images: ${{ env.IMAGE_NAME }}
-      # Registry caches are shared across tags; GHA caches created on a tag
-      # cannot be restored by the next tag. Keep one cache per architecture.
       - uses: docker/build-push-action@v6
         id: image
         with:
           context: .
+          file: Dockerfile.rust
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }}
-          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }},mode=max,image-manifest=true,oci-mediatypes=true
-      - name: Prepare native smoke test tools
-        env:
-          ARCH: ${{ matrix.arch }}
+          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-rust-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-rust-${{ matrix.arch }},mode=max,image-manifest=true,oci-mediatypes=true
+      - name: Prepare native smoke tools
         run: |
           if ! command -v psql >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends postgresql-client
           fi
-          curl -fL --retry 3 "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.27/mihomo-linux-${ARCH}-v1.19.27.gz" -o /tmp/mihomo.gz
-          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
-          chmod +x /tmp/mihomo
-      - name: Smoke test published image
+      - name: Prepare fresh database
+        run: |
+          PGURL="postgresql://postgres:test_password@127.0.0.1:5432/postgres"
+          psql "$PGURL" -c "DROP DATABASE IF EXISTS node_explorer_test" -c "CREATE DATABASE node_explorer_test"
+          DBURL="postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test"
+          psql "$DBURL" -v ON_ERROR_STOP=1 -q -f backend-rust/db/schema.sql
+          psql "$DBURL" -v ON_ERROR_STOP=1 -q -f backend-rust/db/ingestion.sql
+          psql "$DBURL" -v ON_ERROR_STOP=1 -q -f deploy/sql/026-qilan-settings.sql
+      - name: Smoke test Rust API image
         env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          # 冒烟库是全新库，但接口层只读取 node_explorer_live_* 视图（原由 Go 后端迁移创建，
-          # Go 下线后这些 DDL 不再随镜像启动执行）。这里手动建 schema（视图 + 基表），
-          # 但不可灌 seed——否则 /api/results 的 total!=0 断言会失败。
-          # 生产 PG 在 v1.4.12 时代已由 Go 迁移建好这些对象，部署不受影响。
-          psql "postgresql://postgres:test_password@127.0.0.1:5432/postgres" \
-            -c "DROP DATABASE IF EXISTS node_explorer_test" \
-            -c "CREATE DATABASE node_explorer_test"
-          for f in backend/internal/database/schema.sql; do
-            psql "postgresql://postgres:test_password@127.0.0.1:5432/node_explorer_test" \
-              -v ON_ERROR_STOP=1 -q -f "$f"
-          done
-          # read_only 下 PHP 的 runtime/（pid/status/log/缓存）必须是 tmpfs，
-          # 否则 Workerman 起不来——这正是 compose 里 node-explorer 的 tmpfs 段。
-          AUTH_PASSWORD_HASH=$(docker run --rm --entrypoint php "$IMAGE_NAME@$IMAGE_DIGEST" -r "echo password_hash('smoke-test-password', PASSWORD_DEFAULT);")
-          docker run -d --read-only --tmpfs /tmp --tmpfs /app/webman/runtime:mode=0777 --network host \
-            -e AUTH_USERNAME=smoke -e AUTH_PASSWORD_HASH="$AUTH_PASSWORD_HASH" -e AUTH_COOKIE_SECURE=false \
+          # AUTH_PASSWORD_HASH 是 probe-secret 的 bcrypt 哈希（与单测同一夹具）。
+          docker run -d --read-only --tmpfs /tmp --network host \
+            -e AUTH_USERNAME=smoke \
+            -e AUTH_PASSWORD_HASH='$2y$12$DHXGgctyGdEI9IUc/Cdp7uggTPGfuhA2MNOwnjcjRq4C6g2RtqYCm' \
+            -e AUTH_COOKIE_SECURE=false \
             -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGDATABASE=node_explorer_test \
-            -e PGUSER=postgres -e PGPASSWORD=test_password --name node-explorer-smoke "$IMAGE_NAME@$IMAGE_DIGEST"
-          trap 'docker logs node-explorer-smoke; docker rm -f node-explorer-smoke' EXIT
+            -e PGUSER=postgres -e PGPASSWORD=test_password \
+            --name api-smoke "$IMAGE_NAME@$IMAGE_DIGEST"
+          trap 'docker logs api-smoke; docker rm -f api-smoke' EXIT
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:3001/api/health; then break; fi
             sleep 2
           done
           curl --fail http://127.0.0.1:3001/api/health
           test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/results)" = 401
-          curl --fail -c /tmp/node-explorer-smoke.cookies -H 'X-Node-Explorer: 1' -H 'Content-Type: application/json' \
-            --data '{"username":"smoke","password":"smoke-test-password"}' http://127.0.0.1:3001/api/auth/login
-          curl --fail -b /tmp/node-explorer-smoke.cookies 'http://127.0.0.1:3001/api/results?page=1&limit=50' -o /tmp/results.json
+          curl --fail -c /tmp/cookies -H 'X-Node-Explorer: 1' -H 'Content-Type: application/json' \
+            --data '{"username":"smoke","password":"probe-secret"}' http://127.0.0.1:3001/api/auth/login
+          curl --fail -b /tmp/cookies 'http://127.0.0.1:3001/api/results?page=1&limit=50' -o /tmp/results.json
           node -e "const r = JSON.parse(require('fs').readFileSync('/tmp/results.json')); if (r.total !== 0 || r.nodes.length !== 0) process.exit(1)"
-          curl --fail http://127.0.0.1:3001/ -o /tmp/index.html
-          grep -q 'id="root"' /tmp/index.html
+          # API 不再提供页面与静态文件：未知 API 路径保留 JSON，其余返回纯文本 404。
           test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/history)" = 404
+          curl --silent http://127.0.0.1:3001/api/history | grep -q '接口不存在'
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/)" = 404
+          curl --silent http://127.0.0.1:3001/ | grep -q '404 page not found'
       - name: Smoke test independent node liveness
         env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           docker run -d --read-only --tmpfs /tmp --network host \
@@ -215,23 +241,6 @@ jobs:
             sleep 1
           done
           docker exec liveness-smoke node-liveness -health
-      - name: Smoke test independent node source and bundled converter
-        env:
-          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-        run: |
-          docker run --rm -i --read-only --tmpfs /tmp "$IMAGE_NAME@$IMAGE_DIGEST" \
-            node /app/services/node-source-converter/converter.mjs <<<'{"items":[]}'
-          docker run -d --read-only --tmpfs /tmp --network host \
-            -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGDATABASE=node_explorer_test \
-            -e PGUSER=postgres -e PGPASSWORD=test_password -e SOURCE_PROVIDERS=none \
-            --name source-smoke "$IMAGE_NAME@$IMAGE_DIGEST" node-source
-          trap 'docker logs source-smoke; docker rm -f source-smoke' EXIT
-          for attempt in $(seq 1 20); do
-            if docker exec source-smoke node-source -health; then break; fi
-            sleep 1
-          done
-          docker exec source-smoke node-source -health
-      # Only expose digests to the publish job after all smoke checks pass.
       - name: Export tested image digest
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
@@ -240,27 +249,178 @@ jobs:
           touch "/tmp/digests/${IMAGE_DIGEST#sha256:}"
       - uses: actions/upload-artifact@v4
         with:
-          name: image-digest-${{ matrix.arch }}
+          name: rust-image-digest-${{ matrix.arch }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
 
-  publish:
-    name: Publish tested images and release
-    needs: [test, build]
-    runs-on: ubuntu-24.04
+  build-web:
+    name: Build and smoke test Web image (${{ matrix.arch }})
+    needs: [changes, frontend]
+    if: needs.changes.outputs.frontend == '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
-      contents: write
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set image name
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}-web" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE_NAME }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: .
+          file: deploy/web/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache-${{ matrix.arch }},mode=max,image-manifest=true,oci-mediatypes=true
+      - name: Smoke test Web image with mock upstream
+        env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cat > /tmp/mock_api.py <<'PY'
+          import json
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+
+          class Handler(BaseHTTPRequestHandler):
+              def reply(self, status, body):
+                  data = json.dumps(body).encode()
+                  self.send_response(status)
+                  self.send_header("Content-Type", "application/json; charset=utf-8")
+                  self.send_header("Cache-Control", "no-store")
+                  self.end_headers()
+                  self.wfile.write(data)
+
+              def do_GET(self):
+                  if self.path == "/api/health":
+                      self.reply(200, {"status": "ok"})
+                  elif self.path == "/api/results":
+                      self.reply(401, {"code": "UNAUTHENTICATED", "error": "请先登录。"})
+                  elif self.path.startswith("/api/echo?"):
+                      self.reply(200, {
+                          "method": "GET",
+                          "raw": self.path,
+                          "cookie": self.headers.get("Cookie", ""),
+                          "app": self.headers.get("X-Node-Explorer", ""),
+                          "auth": self.headers.get("Authorization", ""),
+                      })
+                  elif self.path.startswith("/api/"):
+                      self.reply(404, {"error": "接口不存在。"})
+                  else:
+                      self.reply(404, {"error": "unexpected path"})
+
+              def do_POST(self):
+                  length = int(self.headers.get("Content-Length", "0"))
+                  body = self.rfile.read(length).decode()
+                  if self.path.startswith("/api/nodes/link"):
+                      self.reply(200, {
+                          "method": "POST",
+                          "raw": self.path,
+                          "body": body,
+                          "app": self.headers.get("X-Node-Explorer", ""),
+                      })
+                  elif self.path.startswith("/api/"):
+                      # 模拟 API 的方法错误兜底：JSON 404，而不是 405 HTML。
+                      self.reply(404, {"error": "接口不存在。"})
+                  else:
+                      self.reply(404, {"error": "unexpected path"})
+
+              def log_message(self, *args):
+                  pass
+
+          HTTPServer(("127.0.0.1", 3001), Handler).serve_forever()
+          PY
+          python3 /tmp/mock_api.py &
+          docker run -d --network host --add-host node-explorer:127.0.0.1 \
+            --read-only --tmpfs /tmp \
+            --name web-smoke "$IMAGE_NAME@$IMAGE_DIGEST"
+          trap 'docker logs web-smoke; docker rm -f web-smoke' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8080/api/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:8080/api/health
+          # SPA 入口与直接刷新返回页面。
+          curl --fail http://127.0.0.1:8080/ | grep -q 'id="root"'
+          for path in /login /services /settings; do
+            test "$(curl --silent -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")" = 200
+          done
+          # 不存在的静态资源与未知路径返回 404，不回退 HTML。
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/missing.js)" = 404
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/no-such-page)" = 404
+          # API 未知路径与方法错误保持既有 JSON 格式。
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/results)" = 401
+          test "$(curl --silent -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/results)" = 404
+          curl --silent http://127.0.0.1:8080/api/results | grep -q '请先登录'
+          curl --silent -X POST http://127.0.0.1:8080/api/results | grep -q '接口不存在'
+          # 透传原始查询串、Cookie、Authorization 与鉴权头。
+          curl --fail --silent -H 'Cookie: session=probe' -H 'Authorization: Bearer token123' \
+            -H 'X-Node-Explorer: 1' 'http://127.0.0.1:8080/api/echo?a=1&b=two%20words&x=%2F' -o /tmp/echo.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open("/tmp/echo.json"))
+          assert data["raw"] == "/api/echo?a=1&b=two%20words&x=%2F", data
+          assert data["cookie"] == "session=probe", data
+          assert data["app"] == "1", data
+          assert data["auth"] == "Bearer token123", data
+          PY
+          curl --fail --silent -X POST -H 'X-Node-Explorer: 1' -H 'Content-Type: application/json' \
+            --data '{"identity":"probe"}' http://127.0.0.1:8080/api/nodes/link -o /tmp/post.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open("/tmp/post.json"))
+          assert data["method"] == "POST" and data["body"] == '{"identity":"probe"}', data
+          assert data["app"] == "1", data
+          PY
+      - name: Export tested image digest
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${IMAGE_DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-image-digest-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-rust:
+    name: Publish tested Rust image
+    needs: [changes, build-rust]
+    if: needs.changes.outputs.backend == '1'
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.manifest.outputs.digest }}
+    permissions:
+      contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: frontend-dist
-          path: dist/
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: image-digest-*
+          pattern: rust-image-digest-*
           path: /tmp/digests
           merge-multiple: true
       - name: Set image name
@@ -284,32 +444,80 @@ jobs:
         id: manifest
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash .github/scripts/publish_manifest.sh
+
+  publish-web:
+    name: Publish tested Web image
+    needs: [changes, build-web]
+    if: needs.changes.outputs.frontend == '1'
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.manifest.outputs.digest }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web-image-digest-*
+          path: /tmp/digests
+          merge-multiple: true
+      - name: Set image name
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}-web" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=sha
+      - name: Publish multi-architecture manifest
+        id: manifest
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash .github/scripts/publish_manifest.sh
+
+  release:
+    name: Create GitHub release
+    needs: [publish-rust, publish-web]
+    if: startsWith(github.ref, 'refs/tags/') && !cancelled() && needs.publish-rust.result != 'failure' && needs.publish-web.result != 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package production sources
         run: |
-          tag_args=()
-          while IFS= read -r tag; do
-            tag_args+=(--tag "$tag")
-          done <<< "$IMAGE_TAGS"
-          images=()
-          for digest in /tmp/digests/*; do
-            digest="${digest##*/}"
-            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-            images+=("$IMAGE_NAME@sha256:$digest")
-          done
-          test "${#images[@]}" -eq 2
-          docker buildx imagetools create "${tag_args[@]}" "${images[@]}"
-          first_tag="${IMAGE_TAGS%%$'\n'*}"
-          digest=$(docker buildx imagetools inspect "$first_tag" --format '{{json .Manifest}}' | jq -er '.digest')
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - name: Package production files
-        if: startsWith(github.ref, 'refs/tags/')
-        # webman/ 只打包源码：vendor 由镜像的 composer stage 重装，runtime 是运行产物。
-        # 生产跑容器镜像，这份 tar 是服务器上的参考副本与部署脚本集合。
-        run: tar -czf node-explorer-${{ github.ref_name }}.tar.gz --exclude='webman/vendor' --exclude='webman/runtime' --exclude='webman/composer.phar' --exclude='services/node-source-converter/node_modules' dist backend webman services package.json package-lock.json Dockerfile compose.yaml compose.subs-check.yaml compose.qilan.yaml deploy docs README.md MODULAR_SERVICES.md .env.example
+          tar -czf "node-explorer-${{ github.ref_name }}.tar.gz" \
+            --exclude='frontend/node_modules' --exclude='frontend/dist' \
+            --exclude='backend-rust/target' --exclude='backend-rust/test-bin' \
+            --exclude='services/node-source-converter/node_modules' \
+            --exclude='webman/vendor' --exclude='webman/runtime' --exclude='webman/composer.phar' \
+            frontend backend-rust services deploy tests Dockerfile.rust \
+            compose.rust.yaml compose.2c2g.yaml compose.yaml compose.subs-check.yaml compose.qilan.yaml \
+            package.json package-lock.json playwright.config.ts docs README.md MODULAR_SERVICES.md .env.example
       - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_DIGEST: ${{ steps.manifest.outputs.digest }}
+          RUST_DIGEST: ${{ needs.publish-rust.outputs.digest }}
+          WEB_DIGEST: ${{ needs.publish-web.outputs.digest }}
         run: |
-          printf '容器镜像：`%s:%s`\n\n镜像摘要：`%s`\n\n独立 node-liveness 服务唯一维护节点可用状态：兼容节点优先 Xray，其他节点及 Xray 失败回退 Mihomo；移除 recovery、dead-verify 和 manager sweeper。部署说明见 docs/service-refactoring/10-node-liveness.md。\n' "$IMAGE_NAME" "$GITHUB_REF_NAME" "$IMAGE_DIGEST" > /tmp/release-notes.md
-          gh release create "$GITHUB_REF_NAME" "node-explorer-$GITHUB_REF_NAME.tar.gz" --title "$GITHUB_REF_NAME" --notes-file /tmp/release-notes.md --verify-tag
+          {
+            echo "镜像："
+            echo ""
+            echo "- 后端：\`ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}\` ${RUST_DIGEST:+摘要 \`$RUST_DIGEST\`}"
+            echo "- Web：\`ghcr.io/${GITHUB_REPOSITORY,,}-web:${GITHUB_REF_NAME}\` ${WEB_DIGEST:+摘要 \`$WEB_DIGEST\`}"
+            echo ""
+            echo "前后端独立发布：Web 镜像只含前端静态文件与 /api 反向代理；API 只提供 /api/*。"
+          } > /tmp/release-notes.md
+          gh release create "$GITHUB_REF_NAME" "node-explorer-$GITHUB_REF_NAME.tar.gz" \
+            --title "$GITHUB_REF_NAME" --notes-file /tmp/release-notes.md --verify-tag

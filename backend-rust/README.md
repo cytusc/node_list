@@ -57,8 +57,7 @@ node-attributes -health
 | --- | --- | --- |
 | `PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD` | — | PostgreSQL |
 | `PGPOOL_MAX` | 8 | 单进程连接上限 |
-| `API_HOST/API_PORT` 或 `API_LISTEN` | `127.0.0.1:3001` | API 监听 |
-| `PUBLIC_DIR` | `public` | 前端静态目录 |
+| `API_HOST/API_PORT` 或 `API_LISTEN` | `127.0.0.1:3001` | API 监听（只提供 `/api/*`，页面由独立 Web 镜像提供） |
 | `AUTH_USERNAME` / `AUTH_PASSWORD_HASH` | — | 登录账号；hash 兼容 PHP `$2y$` |
 | `AUTH_COOKIE_SECURE` | `true` | HTTPS 下保持 true；本地 HTTP 调试设 false |
 | `OPEN_API_APP_ID` / `OPEN_API_SECRET` | — | 开放接口；secret ≥32 才启用 |

@@ -8,6 +8,13 @@
 !src/**
 !public/
 !public/**
+# 独立 Web 镜像（deploy/web/Dockerfile）只读取 frontend/ 与 deploy/web/。
+!frontend/
+!frontend/**
+frontend/node_modules
+frontend/dist
+!deploy/web/
+!deploy/web/**
 !backend/
 !backend/**
 !backend-rust/

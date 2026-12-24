@@ -1,15 +1,8 @@
 # Rust backend image: api + node-source + node-liveness + node-exit + node-attributes.
+# The frontend is built and served by the separate web image (deploy/web/Dockerfile);
+# api no longer serves static files.
 # The only non-Rust runtime left is the pinned Sub-Store converter, which runs
 # on demand (never resident) and is kept behind the same `converter.mjs` contract.
-
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
-COPY index.html tsconfig.json vite.config.ts ./
-COPY public ./public
-COPY src ./src
-RUN npm run build
 
 FROM node:22.14.0-alpine3.21 AS source-converter
 WORKDIR /converter
@@ -50,11 +43,9 @@ COPY --from=source-converter /usr/local/bin/node /usr/local/bin/node
 COPY --from=source-converter /converter /app/services/node-source-converter
 COPY --from=xray /usr/local/bin/xray /usr/local/bin/xray
 COPY --from=mihomo /mihomo /usr/local/bin/mihomo
-COPY --from=frontend /app/dist /app/public
 COPY backend-rust/db /app/db
 RUN chown -R node:node /app
-ENV PUBLIC_DIR=/app/public \
-    SOURCE_CONVERTER=/app/services/node-source-converter/converter.mjs \
+ENV SOURCE_CONVERTER=/app/services/node-source-converter/converter.mjs \
     API_HOST=0.0.0.0 \
     API_PORT=3001 \
     TZ=Asia/Shanghai \
