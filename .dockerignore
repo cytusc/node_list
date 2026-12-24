@@ -10,6 +10,10 @@
 !public/**
 !backend/
 !backend/**
+!backend-rust/
+!backend-rust/**
+backend-rust/target
+backend-rust/test-bin
 !webman/
 !webman/**
 # 本地 composer install / 运行产物不进构建上下文（vendor 由 composer stage 重装）

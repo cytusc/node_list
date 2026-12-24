@@ -41,3 +41,9 @@ node-attributes
 node-liveness
 报告.json
 .workbuddy-ai/*
+
+# Local deployment archives, exported source snapshots and probe results.
+.deploy/
+.deploy-rust-prod-src.tar.gz
+.deploy-*.tar.gz
+.node-results-*.json

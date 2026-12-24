@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Moon, RefreshCw, Sun } from "lucide-react";
+import { ArrowLeft, Moon, RefreshCw, Settings2, Sun } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,14 @@ const labels: Record<Service["status"], string> = {
 };
 const time = (stamp: string | null) =>
   stamp ? new Date(stamp).toLocaleString("zh-CN", { hour12: false }) : "—";
+const duration = (seconds: number | null | undefined) => {
+  if (seconds == null) return "—";
+  if (seconds < 60) return `${seconds} 秒`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes < 60) return `${minutes} 分 ${rest} 秒`;
+  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
+};
 
 export default function Services() {
   const [data, setData] = useState<MonitorData | null>(null);
@@ -107,6 +115,11 @@ export default function Services() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="icon" asChild>
+            <a href="/settings" aria-label="设置">
+              <Settings2 />
+            </a>
+          </Button>
           <Button
             variant="outline"
             size="icon"
@@ -181,6 +194,18 @@ export default function Services() {
               ))}
               <p className="text-xs text-muted-foreground sm:col-span-3">
                 最近完成：{time(data.liveness.lastCompletedAt)}
+                {" · "}本轮耗时：{duration(data.liveness.lastDurationSeconds)}
+                {" · "}峰值内存：
+                {data.liveness.peakRssMb == null
+                  ? "—"
+                  : `${data.liveness.peakRssMb.toLocaleString("zh-CN")} MB`}
+                {" · "}内核启动/失败：
+                {data.liveness.kernelStarts?.toLocaleString("zh-CN") ?? "—"} /{" "}
+                {data.liveness.kernelFailures?.toLocaleString("zh-CN") ?? "—"}
+                {" · "}PG 等待：
+                {data.liveness.pgWaitMs == null
+                  ? "—"
+                  : `${data.liveness.pgWaitMs.toLocaleString("zh-CN")} ms`}
               </p>
               <div className="space-y-2 text-sm sm:col-span-3">
                 <p className="font-medium">首页节点与隐藏原因（当前数量）</p>

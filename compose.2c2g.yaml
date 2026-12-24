@@ -1,0 +1,190 @@
+# All-in-one 2C2G deployment: the five Rust services plus a co-located
+# PostgreSQL. This is the compose file that matches docs/capacity-direction-2c2g.md;
+# compose.rust.yaml remains the "external PostgreSQL" variant for larger hosts.
+#
+#   docker build -f Dockerfile.rust -t ghcr.io/cytusc/node_list:rust-latest .
+#   docker compose -f compose.2c2g.yaml up -d
+#
+# Memory limits are per-service runaway guards, not a licence to run every
+# service at its cap simultaneously. The code-level heavy-task advisory lock
+# keeps liveness, exit and Node conversion from overlapping.
+name: node-list-2c2g
+
+x-db: &db
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: ${PGDATABASE:-node_list}
+  PGUSER: ${PGUSER:-node_list}
+  PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+  PGPOOL_MAX: ${PGPOOL_MAX:-8}
+
+x-app: &app
+  image: ghcr.io/cytusc/node_list:${RUST_IMAGE_TAG:-rust-latest}
+  restart: unless-stopped
+  init: true
+  environment: *db
+  networks: [default]
+  depends_on:
+    postgres:
+      condition: service_healthy
+  mem_limit: ${APP_MEM_LIMIT:-96m}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    mem_limit: ${PG_MEM_LIMIT:-640m}
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-node_list}
+      POSTGRES_USER: ${PGUSER:-node_list}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql.conf
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/2c2g.conf:/etc/postgresql.conf:ro
+    ports:
+      - "${PG_BIND_ADDRESS:-127.0.0.1}:${PG_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    stop_grace_period: 1m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  node-explorer:
+    <<: *app
+    command: [api]
+    mem_limit: ${API_MEM_LIMIT:-256m}
+    environment:
+      <<: *db
+      AUTH_USERNAME: ${AUTH_USERNAME:-}
+      AUTH_PASSWORD_HASH: ${AUTH_PASSWORD_HASH:-}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      OPEN_API_APP_ID: ${OPEN_API_APP_ID:-}
+      OPEN_API_SECRET: ${OPEN_API_SECRET:-}
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+      PUBLIC_DIR: /app/public
+      RESULTS_CACHE_MS: ${RESULTS_CACHE_MS:-5000}
+      API_DEFAULT_LIMIT: ${API_DEFAULT_LIMIT:-50}
+      API_MAX_LIMIT: ${API_MAX_LIMIT:-200}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3001}:3001"
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3001/api/health]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  source-ingest:
+    <<: *app
+    command: [node-source]
+    mem_limit: ${SOURCE_MEM_LIMIT:-448m}
+    environment:
+      <<: *db
+      PGPOOL_MAX: ${SOURCE_PGPOOL_MAX:-4}
+      SOURCE_CONVERTER: /app/services/node-source-converter/converter.mjs
+      SOURCE_CONVERT_CHUNK_SIZE: ${SOURCE_CONVERT_CHUNK_SIZE:-5000}
+      SOURCE_NODE_HEAP_MB: ${SOURCE_NODE_HEAP_MB:-128}
+      SOURCE_BATCH_RETENTION: ${SOURCE_BATCH_RETENTION:-2}
+      SOURCE_SUBSCRIPTIONS: ${SOURCE_SUBSCRIPTIONS:-}
+      SOURCE_PROVIDERS: ${SOURCE_PROVIDERS:-subs-check,proxio-all,Jakee-http,xyzs996-all,fmw86-socks5,fmw86-http}
+      PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS: ${PUBLIC_PROXY_REFRESH_INTERVAL_SECONDS:-7200}
+      SUBS_CHECK_DIR: /data/sub
+      QILAN_SESSION: ${QILAN_SESSION:-}
+      QILAN_SESSION_FILE: ${QILAN_SESSION_FILE:-}
+    volumes:
+      - type: bind
+        source: ${SUBS_CHECK_HOST_DIR:-./data/sub}
+        target: /data/sub
+        read_only: true
+        bind: { create_host_path: true }
+    healthcheck:
+      test: [CMD, node-source, -health]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+
+  exit-provision:
+    <<: *app
+    command: [node-exit]
+    mem_limit: ${EXIT_MEM_LIMIT:-160m}
+    environment:
+      <<: *db
+      PGPOOL_MAX: ${EXIT_PGPOOL_MAX:-2}
+      EXIT_WORKERS: ${EXIT_WORKERS:-16}
+      EXIT_TIMEOUT_SECONDS: ${EXIT_TIMEOUT_SECONDS:-15}
+      EXIT_INTERVAL_SECONDS: ${EXIT_INTERVAL_SECONDS:-14400}
+      EXIT_RETRY_SECONDS: ${EXIT_RETRY_SECONDS:-300}
+      EXIT_BATCH_SIZE: ${EXIT_BATCH_SIZE:-200}
+      EXIT_PORT_BASE: ${EXIT_PORT_BASE:-24000}
+      KERNEL_MEMLIMIT: ${KERNEL_MEMLIMIT:-64MiB}
+      EXIT_ECHO_ENDPOINTS: ${EXIT_ECHO_ENDPOINTS:-}
+    healthcheck:
+      test: [CMD, node-exit, -health]
+      interval: 30s
+      timeout: 6s
+      start_period: 60s
+
+  exit-attributes:
+    <<: *app
+    command: [node-attributes]
+    mem_limit: ${ATTRIBUTES_MEM_LIMIT:-96m}
+    environment:
+      <<: *db
+      PGPOOL_MAX: ${ATTRIBUTES_PGPOOL_MAX:-4}
+      ATTRIBUTES_WORKERS: ${ATTRIBUTES_WORKERS:-4}
+      ATTRIBUTES_TIMEOUT_SECONDS: ${ATTRIBUTES_TIMEOUT_SECONDS:-30}
+      ATTRIBUTES_RETRY_SECONDS: ${ATTRIBUTES_RETRY_SECONDS:-21600}
+      IPPURE_ORIGIN: ${IPPURE_API_ORIGIN:-https://api.123169.xyz}
+      IP_PROVIDERS: ${IP_PROVIDERS:-}
+      IPINFO_TOKEN: ${IPINFO_TOKEN:-}
+      IP_API_PRO_KEY: ${IP_API_PRO_KEY:-}
+      IPREGISTRY_API_KEY: ${IPREGISTRY_API_KEY:-}
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+    healthcheck:
+      test: [CMD, node-attributes, -health]
+      interval: 30s
+      timeout: 6s
+      start_period: 60s
+
+  node-liveness:
+    <<: *app
+    command: [node-liveness]
+    mem_limit: ${LIVENESS_MEM_LIMIT:-224m}
+    environment:
+      <<: *db
+      PGPOOL_MAX: ${LIVENESS_PGPOOL_MAX:-2}
+      LIVENESS_WORKERS: ${LIVENESS_WORKERS:-32}
+      LIVENESS_TIMEOUT_SECONDS: ${LIVENESS_TIMEOUT_SECONDS:-5}
+      LIVENESS_INTERVAL_SECONDS: ${LIVENESS_INTERVAL_SECONDS:-7200}
+      LIVENESS_RETRY_SECONDS: ${LIVENESS_RETRY_SECONDS:-60}
+      LIVENESS_MAX_BACKOFF_SECONDS: ${LIVENESS_MAX_BACKOFF_SECONDS:-86400}
+      LIVENESS_BATCH_SIZE: ${LIVENESS_BATCH_SIZE:-300}
+      LIVENESS_PORT_BASE: ${LIVENESS_PORT_BASE:-21000}
+      KERNEL_MEMLIMIT: ${KERNEL_MEMLIMIT:-64MiB}
+      KERNEL_START_TIMEOUT_SECS: ${KERNEL_START_TIMEOUT_SECS:-10}
+      PROBE_TARGETS: ${PROBE_TARGETS:-}
+    healthcheck:
+      test: [CMD, node-liveness, -health]
+      interval: 30s
+      timeout: 6s
+      start_period: 60s
+
+volumes:
+  pgdata:

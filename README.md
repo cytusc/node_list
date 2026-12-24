@@ -1,6 +1,16 @@
 # Node Explorer
 
-React／TypeScript 节点浏览器与 PHP（webman）接口层，实时展示 subs-check 和 Qilan 节点的当前连通性及出口 IP 属性。支持筛选、分页、详情、列设置和深浅主题。
+React／TypeScript 节点浏览器，接口层已迁移到 Rust（`backend-rust/`，输出 api / node-source / node-liveness / node-exit / node-attributes 五个二进制），保留原 PHP（webman）与 Go 实现用于回滚。实时展示 subs-check 和 Qilan 节点的当前连通性及出口 IP 属性。支持筛选、分页、详情、列设置和深浅主题。
+
+Rust 迁移的实现、验证与低配部署说明见 [Rust 迁移实施记录](docs/rust-migration-implementation.md)；低配资源方案见 [Rust 迁移与低配方案](docs/rust-migration-low-spec.md)；2C2G 全功能容量方案与落地记录见 [2C2G 容量方向](docs/capacity-direction-2c2g.md)。Rust 镜像用 `Dockerfile.rust` 构建。2C2G 单机推荐全内置 PostgreSQL 的 `compose.2c2g.yaml`；需要外部 PG 时仍用 `compose.rust.yaml`：
+
+```bash
+docker build -f Dockerfile.rust -t ghcr.io/cytusc/node_list:rust-latest .
+docker compose -f compose.2c2g.yaml up -d   # 2C2G：内置 PostgreSQL + PG 调优
+# docker compose -f compose.rust.yaml up -d  # 外部 PostgreSQL
+```
+
+旧的 PHP/Go 路径仍保留在 `webman/`、`backend/`，`compose.yaml` 与 `Dockerfile` 未改动。
 
 现在由五个应用服务运行：API、来源导入、独立节点测活、出口探测、IP 属性。**只有 `node-liveness` 测试并维护节点是否可用：兼容节点优先 Xray，其他节点及 Xray 失败回退 Mihomo。** 测活只依赖 PostgreSQL 和私有内核，不依赖 Redis、共享 manager 或其他业务服务，不执行恢复、退役和删除。
 
@@ -50,9 +60,11 @@ curl --fail http://127.0.0.1:3001/api/health
 
 ## 来源与当前状态
 
-来源只导入配置，新节点等待测活服务验证，重复导入不覆盖可用状态。测活周期默认 30 分钟，异常默认 60 秒重试，间隔从每个节点完成后计算。出口与属性服务读取可用节点，各自维护出口、分类和风险事实；它们的失败不会把节点判为不可用。
+来源只导入配置，新节点等待测活服务验证，重复导入不覆盖可用状态。测活周期默认 2 小时（`LIVENESS_INTERVAL_SECONDS=7200`），异常默认 60 秒重试，间隔从每个节点完成后计算。出口与属性服务读取可用节点，各自维护出口、分类和风险事实；它们的失败不会把节点判为不可用。2C2G 下 liveness/exit/Node 转换通过 PostgreSQL advisory lock 串行占用高内存时段。
 
-IP 分类使用多家供应商独立投票，保留来源、时间和明细。页面默认住宅优先，详情分别展示测活、出口和属性时间。`/services` 和 `/api/services` 展示五个应用服务心跳、测活两组队列和在途数；退役的队列和小时采样返回空值。心跳和队列采样不输出节点配置或任务载荷。
+IP 分类使用多家供应商独立投票，保留来源、时间和明细。页面默认住宅优先，详情分别展示测活、出口和属性时间。`/services` 和 `/api/services` 展示五个应用服务心跳、测活两组队列和在途数、本轮耗时、峰值内存、内核启动/失败和 PG 等待；退役的队列和小时采样返回空值。心跳和队列采样不输出节点配置或任务载荷。
+
+登录后可在 `/settings` 更新 Qilan 的 `session` Cookie。值保存在 `node_explorer_settings`，接口只返回配置状态和更新时间，不回显 Cookie；source-ingest 每轮优先读取面板值，清除后回退到 `QILAN_SESSION` / `QILAN_SESSION_FILE`。
 
 ## API 与后端
 
@@ -97,6 +109,6 @@ php webman/tools/hash-password.php
 
 列表每行和详情均提供「复制节点链接」。`POST /api/nodes/link` 在登录校验后按节点 identity 读取单个有效节点，优先复制数据库保存的原始分享链接 `rawLink`（逐字保留上游原文）；上游仅提供 IP、端口或 Clash 配置时，由采集服务转换并保存 `generatedLink`，接口直接读取已保存的链接。普通列表响应剥离 `rawLink` / `generatedLink` / `rawConfig`，复制响应禁止缓存。
 
-链接保留规则：原文与生成链接分开保存。采集服务使用固定版本 Sub-Store 完成第三方解析、生成和回读验证，再按严格配置指纹去重；来源链接历史存入 `node_explorer_source_links`。旧 `node_explorer_node_links` 已备份退役，当前节点链接保存在 registry 中。链接属于敏感凭据，禁止记录到日志或普通列表响应。
+链接保留规则：原文与生成链接分开保存。采集服务使用固定版本 Sub-Store 完成第三方解析、生成和回读验证，再按严格配置指纹去重；**当前**链接保存在 registry 的 `rawLink` / `generatedLink`，逐批链接历史不再写库（原 `node_explorer_source_links` 已停止写入，可用 `deploy/sql/024-trim-write-only-data.sql` 清理）。链接属于敏感凭据，禁止记录到日志或普通列表响应。
 
-查询直接读取 PostgreSQL 当前记录，不使用结果快照、历史回退或业务查询缓存。监控页只读取当前服务心跳。快照清理与索引分析见 [实时查询清理](docs/service-refactoring/12-realtime-query-cleanup.md)。
+查询直接读取 PostgreSQL 当前记录，不使用历史回退或结果快照；API 仅保留 5 秒内的请求合并缓存（`RESULTS_CACHE_MS`）。监控页只读取当前服务心跳。快照清理与索引分析见 [实时查询清理](docs/service-refactoring/12-realtime-query-cleanup.md)。

@@ -2,6 +2,8 @@
 
 更新：2026-10-27。代码与本地验证已完成；017 迁移尚未在生产执行。本轮没有改动线上数据，也没有提交或部署。
 
+> 2026-11-22 补记：`source_links`、`source_rejections`、`source_identity_aliases` 已确认无运行时读取方，Rust 采集停止写入并由 `deploy/sql/024-trim-write-only-data.sql` 退役；本文其余内容为历史记录。
+
 ## 查询路径
 
 节点页面请求 `/api/results`，接口查询 PostgreSQL 的当前节点、可用状态、测活结果、出口及 IP 属性。`available=false` 的节点不进入查询结果。`node_explorer_live_facts` 和 `node_explorer_live_nodes` 是普通视图，每次执行查询时访问底层表，没有物化结果或定时刷新任务。
