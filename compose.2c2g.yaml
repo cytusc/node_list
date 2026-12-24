@@ -52,7 +52,9 @@ services:
       - -c
       - config_file=/etc/postgresql.conf
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # postgres:18 keeps PGDATA under /var/lib/postgresql/18/docker; mounting
+      # the parent persists data for both 16 and 18 images.
+      - pgdata:/var/lib/postgresql
       - ./deploy/postgres/2c2g.conf:/etc/postgresql.conf:ro
     # 数据库只在 compose 内网开放给后端服务，不映射宿主端口。
     healthcheck:
