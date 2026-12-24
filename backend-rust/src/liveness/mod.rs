@@ -415,6 +415,9 @@ async fn round(
             let mut stats = RoundStats::from_cycle(&cycle);
             stats.last = Utc::now().to_rfc3339();
             store::heartbeat(owner, stats.payload()).await?;
+        } else {
+            // An idle worker still needs a fresh heartbeat for `-health`.
+            store::heartbeat_owner(owner, true, "").await?;
         }
         return Ok(());
     }
