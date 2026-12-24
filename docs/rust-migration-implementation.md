@@ -9,20 +9,21 @@
 | 产物 | 路径 | 说明 |
 | --- | --- | --- |
 | Rust crate | `backend-rust/` | 单 crate、5 个 bin、共享 lib |
-| API | `backend-rust/src/bin/api.rs` | 替代 PHP/webman 的 HTTP 接口与静态站点 |
+| API | `backend-rust/src/bin/api.rs` | 替代 PHP/webman 的 HTTP 接口（仅 `/api/*`；页面与静态资源由独立 Web 镜像提供） |
 | node-source | `backend-rust/src/bin/node-source.rs` | 替代 Go 采集服务 |
 | node-liveness | `backend-rust/src/bin/node-liveness.rs` | 替代 Go 测活服务 |
 | node-exit | `backend-rust/src/bin/node-exit.rs` | 替代 Go 出口探测服务 |
 | node-attributes | `backend-rust/src/bin/node-attributes.rs` | 替代 Go IP 属性服务 |
-| Rust 镜像 | `Dockerfile.rust` | 多阶段构建，运行时只含 5 个 Rust bin + 按需 Node 转换器 |
-| Rust compose | `compose.rust.yaml` | 与旧 `compose.yaml` 并存，可按服务灰度 |
+| Rust 镜像 | `Dockerfile.rust` | 多阶段构建，运行时只含 5 个 Rust bin + 按需 Node 转换器，不含前端 |
+| 独立 Web 镜像 | `deploy/web/Dockerfile` | 独立构建 `frontend/`，nginx 提供页面并把 `/api` 反代到 `node-explorer:3001` |
+| Rust compose | `compose.rust.yaml`、`compose.2c2g.yaml` | 与旧 `compose.yaml` 并存，可按服务灰度；含 `node-explorer-web` 服务 |
 | 原 compose / Dockerfile | `compose.yaml`、`Dockerfile` | 保留用于回滚，不修改 |
 
 模块划分：
 
 ```
 src/
-  api/          路由、鉴权、会话、限流、结果分页、开放接口签名、静态
+  api/          路由、鉴权、会话、限流、结果分页、开放接口签名
   attributes/   到期查询、供应商投票、合并、落库、worker
   collector/    IPPure HMAC 客户端与归一化
   config/       .env 加载、仓库根向上发现
@@ -80,7 +81,7 @@ Mihomo : 204 No Content  ✅
 - HMAC 会话 Cookie（8 小时、重启失效）、每 IP 15 分钟 10 次登录限流、`x-node-explorer` 头校验。
 - 开放接口 HMAC-SHA256 验签：时间窗 ±300s、nonce 表 601s、query canonical 化、GET-only、`REPLAY_DETECTED` / `AUTH_UNAVAILABLE`。
 - 结果查询：facts 快照缓存（`RESULTS_CACHE_MS`，默认 5s）+ 当页 payload 单查；筛选、natural sort、NULLS LAST、分面、summary、国家/协议等语义与 PHP 对齐。
-- 静态：`/`、`/services`、`/login` 返回 `index.html`；`/api/*` 未命中统一 `{"error":"接口不存在。"}`，包括方法不匹配（PHP catch-all 语义）。
+- 静态托管已移出：页面、`/assets` 与深链接刷新由 `deploy/web` 的 nginx 提供；API 对非 `/api` 路径返回 `text/plain` 的 `404 page not found`，`/api/*` 未命中统一 `{"error":"接口不存在。"}`（含方法不匹配，PHP catch-all 语义）。契约样本见 `docs/contract-samples.md`。
 - JSON 请求体：`application/json` 与 `application/x-www-form-urlencoded` 都解析。
 
 本机 HTTP 冒烟（无 PostgreSQL，使用真实 `api.exe`）：
@@ -173,7 +174,7 @@ docker compose -f compose.rust.yaml up -d
 注意：
 
 - `node-source` 的 `SUBS_CHECK_HOST_DIR` 只读挂载保持不变。
-- `PUBLIC_DIR=/app/public`；前端产物在镜像构建阶段生成。
+- API 不再接受 `PUBLIC_DIR`，镜像内也没有前端产物；页面由独立 `node-list-web` 容器提供同源入口并反代 `/api`（见 `docs/frontend-rust-refactor.md`）。
 - 运行时容器只读，唯一可写目录是 `/tmp`（tmpfs）；内核临时配置写 `/tmp`，退出即清理。
 
 ## 7. 验证状态与未覆盖项

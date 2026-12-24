@@ -29,6 +29,8 @@ backend/tools/*.tsv
 !docs/service-refactoring/*.md
 
 scripts/
+!.github/scripts/
+!.github/scripts/**
 reports/.dsh-ops-update-651c76543915baf76d861d472449782f90e379dbb38b94f231c133d9b851a9da.lock
 
 backend/node-source

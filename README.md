@@ -2,13 +2,16 @@
 
 React／TypeScript 节点浏览器，接口层已迁移到 Rust（`backend-rust/`，输出 api / node-source / node-liveness / node-exit / node-attributes 五个二进制），保留原 PHP（webman）与 Go 实现用于回滚。实时展示 subs-check 和 Qilan 节点的当前连通性及出口 IP 属性。支持筛选、分页、详情、列设置和深浅主题。
 
-Rust 迁移的实现、验证与低配部署说明见 [Rust 迁移实施记录](docs/rust-migration-implementation.md)；低配资源方案见 [Rust 迁移与低配方案](docs/rust-migration-low-spec.md)；2C2G 全功能容量方案与落地记录见 [2C2G 容量方向](docs/capacity-direction-2c2g.md)。Rust 镜像用 `Dockerfile.rust` 构建。2C2G 单机推荐全内置 PostgreSQL 的 `compose.2c2g.yaml`；需要外部 PG 时仍用 `compose.rust.yaml`：
+Rust 迁移的实现、验证与低配部署说明见 [Rust 迁移实施记录](docs/rust-migration-implementation.md)；低配资源方案见 [Rust 迁移与低配方案](docs/rust-migration-low-spec.md)；2C2G 全功能容量方案与落地记录见 [2C2G 容量方向](docs/capacity-direction-2c2g.md)；接口契约样本见 [接口契约样本](docs/contract-samples.md)。前后端已拆成两个独立镜像：后端 `Dockerfile.rust` 只含 Rust 二进制，前端由独立 Web 镜像 `deploy/web/Dockerfile` 构建静态文件并提供同源入口与 `/api` 反向代理。2C2G 单机推荐全内置 PostgreSQL 的 `compose.2c2g.yaml`；需要外部 PG 时仍用 `compose.rust.yaml`：
 
 ```bash
 docker build -f Dockerfile.rust -t ghcr.io/cytusc/node_list:rust-latest .
+docker build -f deploy/web/Dockerfile -t ghcr.io/cytusc/node_list-web:rust-latest .
 docker compose -f compose.2c2g.yaml up -d   # 2C2G：内置 PostgreSQL + PG 调优
 # docker compose -f compose.rust.yaml up -d  # 外部 PostgreSQL
 ```
+
+对外入口是 `node-explorer-web`（默认绑定 `127.0.0.1:3001`，可用 `BIND_ADDRESS`／`WEB_PORT` 调整），`node-explorer` API 只在 Compose 内网监听 3001；`compose.2c2g.yaml` 的 PostgreSQL 也不再映射宿主端口。
 
 旧的 PHP/Go 路径仍保留在 `webman/`、`backend/`，`compose.yaml` 与 `Dockerfile` 未改动。
 
@@ -18,15 +21,16 @@ docker compose -f compose.2c2g.yaml up -d   # 2C2G：内置 PostgreSQL + PG 调�
 
 ## 开发与运行
 
-需要 Node.js 22.14+、Go 1.26+、PHP 8.1+（含 pdo_pgsql／pcntl／sockets／mbstring 扩展）和 PostgreSQL。复制 `.env.example` 为 `.env`，填写 PostgreSQL 连接配置；接口另需 `cp webman/.env.example webman/.env` 并 `composer install`。
+前端源码、Vite/TS 配置与 npm 清单都在 `frontend/`；根目录 `package.json` 只保留跨服务脚本与 Playwright 测试工具。需要 Node.js 22.14+、PostgreSQL；接口/旧路径调试另需 PHP 8.1+（含 pdo_pgsql／pcntl／sockets／mbstring 扩展）与 Go 1.26+。复制 `.env.example` 为 `.env`，填写 PostgreSQL 连接配置。
 
 ```bash
-npm ci
-composer install --working-dir=webman
-npm run dev
+npm ci                        # 根目录：Playwright、concurrently
+npm --prefix frontend ci      # 前端依赖
+npm run build                 # 构建前端到 frontend/dist
+npm run dev                   # Vite(5173) + 开发期 API（当前脚本走 PHP 8 webman）
 ```
 
-开发命令启动 Vite 和 API，打开 http://localhost:5173 。另外分别运行来源和工作进程（测活需安装 Xray / Mihomo 并导出 PG* 环境变量）：
+打开 http://localhost:5173 。生产由独立 Web 镜像提供静态文件，不再需要后端进程托管 `dist`。另外分别运行来源和工作进程（测活需安装 Xray / Mihomo 并导出 PG* 环境变量）：
 
 ```bash
 npm --prefix services/node-source-converter ci --ignore-scripts
@@ -36,7 +40,7 @@ go -C backend run ./cmd/node-attributes
 go -C backend run ./cmd/node-liveness
 ```
 
-生产构建使用 `npm run build && npm run build:source && npm run build:exit && npm run build:attributes`；接口用 `npm start`（= `php webman/start.php start`），采集用 `node-source`，出口用 `node-exit`，属性用 `node-attributes`，测活用 `node-liveness` 独立启动（`go -C backend build -o node-liveness ./cmd/node-liveness`）。采集额外需要 Node.js >=22.14.0 与锁定的转换器依赖（镜像已包含）；实现说明见 [采集服务文档](docs/service-refactoring/02-source-ingest-implementation.md)。运行时必须接入 PostgreSQL，不再使用 SQLite。PHP 离线测试使用内存 SQLite，生产无 SQLite 存储。接口测试：`npm run test:api`（离线断言，测试另需 pdo_sqlite 扩展）+ `php webman/tests/integration.php`（连库契约，见 `webman/README.md`）。
+前端生产构建使用 `npm run build`（= `npm --prefix frontend run build`）。Rust 生产路径用 `cargo build --locked --release --bins`（在 `backend-rust/`）产出 `api`、`node-source`、`node-liveness`、`node-exit`、`node-attributes` 五个二进制，或直接用 `Dockerfile.rust` 镜像；`api` 只提供 `/api/*`，页面由 `deploy/web` 的 nginx 提供并把 `/api` 反代到 `node-explorer:3001`。采集额外需要 Node.js >=22.14.0 与锁定的转换器依赖（镜像已包含）；实现说明见 [采集服务文档](docs/service-refactoring/02-source-ingest-implementation.md)。运行时必须接入 PostgreSQL，不再使用 SQLite。旧 PHP/Go 路径（`npm start`、`npm run build:source` 等）保留用于回滚。
 
 ## 容器部署
 
@@ -77,11 +81,11 @@ IP 分类使用多家供应商独立投票，保留来源、时间和明细。�
 
 旧 Node 运行时与重复调度器已移除。`npm test` 运行当前 PHP API 离线契约测试；`npm run test:backend` 验证 Go。集成测试使用显式 `NODE_EXPLORER_TEST_PG`，不自动连接生产环境。
 
-GitHub Actions 执行构建、Go race 测试、webman 离线与连库契约测试，并验证 API 和独立测活服务镜像。容器包含 PHP 接口运行时（含前端静态资源）与 Go worker 二进制。发布不会自动执行当前工作区部署。
+GitHub Actions（`.github/workflows/release.yml`）按改动范围拆分前后端：`frontend/`、`deploy/web/`、`tests/` 等变更只构建并发布 Web 镜像，`backend-rust/`、`Dockerfile.rust`、转换器变更只构建并发布 Rust 镜像，部署与 SQL 变更两者都构建；打 tag 或手动触发时两者都构建。前端先独立执行 `npm --prefix frontend ci` 与 `npm --prefix frontend run build`；Rust 侧执行 release 全二进制构建、单测、转换器测试、依赖转换器的 ignored 用例，并在空的临时 PostgreSQL 上依次应用 `backend-rust/db/schema.sql`、`ingestion.sql` 与 `deploy/sql/026-qilan-settings.sql`。
 
-发布流程中，测试与镜像构建并行执行；`linux/amd64` 和 `linux/arm64` 分别使用 GitHub 原生 runner 构建，不经过 QEMU。每个架构都执行 API 和 node-liveness 冒烟检查，全部测试通过后才合并双架构镜像清单、更新版本／`latest` 标签并创建 Release。前端产物通过 Actions artifact 传给发布任务，无需再次编译。
+发布流程中，`linux/amd64` 和 `linux/arm64` 分别使用 GitHub 原生 runner 构建，不经过 QEMU。每个架构构建后都执行镜像冒烟：Rust 镜像起空库 API 验证 `/api/health`、登录、空结果、未知路径 JSON 与纯文本 404，并验证 `node-liveness -health`；Web 镜像配模拟上游验证页面刷新、静态 404、`/api` 透传查询串/方法/Cookie/鉴权头。全部通过后才合并各自的 manifest、更新版本／`latest` 标签并创建 Release。未在 CI 内执行的 `kernel_batch`、真实外网节点探测、存量库升级/回退与 2C2G 压测在 `docs/frontend-rust-refactor.md` 实施记录中单列。
 
-Docker 构建缓存保存到同一 GHCR 镜像的 `buildcache-amd64`／`buildcache-arm64` 标签，供不同版本 tag 复用；这些标签仅用于缓存，不用于部署。首次运行或依赖变更需要重建相应缓存层，后续发布可复用 PHP 扩展、依赖安装等结果。工作流沿用 `GITHUB_TOKEN` 的 `packages: write` 权限，无需新增密钥。
+Docker 构建缓存保存到 `node_list` 镜像的 `buildcache-rust-amd64`／`buildcache-rust-arm64` 标签与 `node_list-web` 镜像的 `buildcache-amd64`／`buildcache-arm64` 标签，仅供缓存，不用于部署。工作流沿用 `GITHUB_TOKEN` 的 `packages: write` 权限，无需新增密钥。`backend-rust/src/api/mod.rs` 与 `store/mod.rs` 的契约样本见 [docs/contract-samples.md](docs/contract-samples.md)。
 
 ### 独立出口 IP 属性补全
 

@@ -1,6 +1,6 @@
 # 前后端独立交付与自有后端全 Rust 重构
 
-状态为实施建议。审计基线为 `1769e00` 加本地未提交和未跟踪文件。本文只记录审计与实施计划，未切换服务。以下行号对应本次工作区。以 `docs/rust-migration-implementation.md` 为已有迁移记录，本文补充从工作区到正式发布还缺哪些步骤。
+状态：执行中（2026-12-24）。M0 基线固化与 M1 独立 Web 已完成并提交，M2–M4 尚未开始；实施记录、验证数字与剩余项见第 7 节。审计基线为 `1769e00` 加本地未提交和未跟踪文件。以下行号对应审计时工作区。以 `docs/rust-migration-implementation.md` 为已有迁移记录，本文补充从工作区到正式发布还缺哪些步骤。
 
 ## 1. 审计结论
 
@@ -84,10 +84,45 @@
 
 ## 6. 验收清单
 
-以下为后续执行项，当前均未声明通过。
+以下为后续执行项；已勾选项仅表示对应验证在本机完成，未勾选项及已勾选项中的跳过/未覆盖部分见第 7 节。
 
-- [ ] 迁移前在根目录运行 `npm ci`、`npm run build`，在 `backend-rust/` 运行 `cargo build --locked --release --bins` 和 `cargo test --locked --lib`。按 `backend-rust/README.md` 准备转换器和内核后另跑 ignored 用例，记录跳过项。
-- [ ] CI 分开执行前端构建、Rust 测试与镜像构建，用临时 PostgreSQL 跑空库和升级库契约。单独修改前端时能只发布 Web，单独修改后端时能只发布 Rust 镜像。
-- [ ] 以真实 Rust API 补充 Playwright 联调，覆盖 `tests/` 中登录、结果、复制、服务、属性和表格场景，增加设置保存清空、慢请求切换筛选、隐藏标签页及直接刷新。模拟响应测试单独统计。
-- [ ] 检查最终镜像和实际进程。五个自有入口均为 Rust，无 PHP、旧 Go worker、Node 转换调用或前端静态文件依赖。外部内核单列版本与来源。
+- [x] 迁移前在根目录运行 `npm ci`、`npm run build`，在 `backend-rust/` 运行 `cargo build --locked --release --bins` 和 `cargo test --locked --lib`。按 `backend-rust/README.md` 准备转换器和内核后另跑 ignored 用例，记录跳过项。**本机记录：`npm run build` 通过；`cargo test --locked --lib` 55 passed / 4 ignored；ignored 用例本轮未重跑。**
+- [ ] CI 分开执行前端构建、Rust 测试与镜像构建，用临时 PostgreSQL 跑空库和升级库契约。单独修改前端时能只发布 Web，单独修改后端时能只发布 Rust 镜像。**进展：`.github/workflows/release.yml` 已按此改写（含临时 PG 空库 schema 校验与前后端镜像冒烟），尚未在 GitHub runner 实际运行；升级库契约仍未覆盖。**
+- [ ] 以真实 Rust API 补充 Playwright 联调，覆盖 `tests/` 中登录、结果、复制、服务、属性和表格场景，增加设置保存清空、慢请求切换筛选、隐藏标签页及直接刷新。模拟响应测试单独统计。**进展：2026-12-24 本机全量套件 37 条：35 passed / 1 failed / 1 skipped，失败项为需要真实后端的匿名越权用例（本机 3001 无 API，经 Vite 代理返回 502）；新增 `tests/explorer-query.spec.ts` 3 条通过；真实 Rust API 联调未做。**
+- [ ] 检查最终镜像和实际进程。五个自有入口均为 Rust，无 PHP、旧 Go worker、Node 转换调用或前端静态文件依赖。外部内核单列版本与来源。**进展：Rust 镜像已移除前端产物与 `PUBLIC_DIR`；Node 转换器按计划保留至 M2，镜像级检查待部署机执行。**
 - [ ] 对照同批次节点身份、连通性、出口与属性关联，确认无重复写入。保存容量测试、切换和恢复结果后再关闭迁移任务。
+
+## 7. 实施记录（2026-12-24）
+
+### 已完成（M0 + M1）
+
+| 提交 | 内容 |
+| --- | --- |
+| `9f3506e` | M0 基线固化：`.gitignore` 忽略 `.deploy/` 与临时归档/结果文件，纳入 `backend-rust`、`deploy`、`frontend` 原路径源码与页面（`git ls-files backend-rust` 由 0 变 40） |
+| `c464592` | M1 前端拆分：`use-results-query.ts`（URL 同步）、`use-results.ts`（请求/轮询/取消/校验）、`filters-panel.tsx`、`results-table.tsx`、`node-detail.tsx`、`site-header.tsx`、`Explorer.tsx`、`lib/theme.ts`、`lib/results-query.ts`；`App.tsx` 缩为 35 行（AuthGate + 路由 + Toaster） |
+| `c3d7108` | M1 目录搬迁：`src/`、`public/`、`index.html`、Vite/TS 配置、前端 npm 清单与锁文件移入 `frontend/`；根 `package.json` 改为跨服务脚本（`dev`、`build`、`preview`、`test:e2e`、`test:rust` 等）；Playwright 启动命令与测试导入路径同步 |
+| `f5eb615` | M1 独立 Web 与 API 去静态化：新增 `deploy/web/default.conf`、`deploy/web/Dockerfile`；`Dockerfile.rust` 移除前端 stage、`/app/public` 与 `PUBLIC_DIR`；`compose.rust.yaml`、`compose.2c2g.yaml` 新增 `node-explorer-web`、移除 API 宿主端口与 PostgreSQL 宿主端口映射；`backend-rust/src/api/mod.rs` 删除页面路由与静态处理，非 `/api` 路径返回纯文本 404；`.github/workflows/release.yml` 与 `.github/scripts/publish_manifest.sh` 拆分前后端测试、镜像构建、冒烟与发布 |
+
+契约样本：`docs/contract-samples.md`（健康检查、会话、服务状态、结果与复制链接、Qilan 设置、开放接口、下载入口与兜底，含已知差异记录）。
+
+### 验证结果
+
+- 前端：`npm --prefix frontend run build` 通过；Playwright 全量套件（8 个文件 37 条，Chrome 可执行文件经 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定）35 passed / 1 failed / 1 skipped。失败项 `tests/auth.spec.ts` 匿名访问受保护接口期望 401、实得 502，因本机 3001 端口没有运行中的 API（Vite 代理连接失败），需要有真实后端后再跑；跳过项为另一条需要真实后端的用例。
+- 新增 `tests/explorer-query.spec.ts` 3 条均通过：筛选/排序/页大小刷新后保留；列偏好 `node-columns` 跨刷新保留；慢响应与快速切换筛选时旧响应不覆盖新结果。
+- Rust：`cargo test --locked --lib` 55 passed / 4 ignored（单元测试含路由兜底、登录、会话、结果分页、开放接口验签、Qilan 设置归一、静态移除后的 404 行为等）。
+- 配置：`release.yml`、`compose.rust.yaml`、`compose.2c2g.yaml` 通过 YAML 解析校验；`publish_manifest.sh` 未在本地执行（本机无 bash/docker）。
+- Web 路由：`deploy/web/default.conf` 通过 CI 冒烟的模拟上游脚本覆盖设计，但本机无 docker，未实际启动 nginx 验证。
+
+### 未执行 / 跳过项
+
+- `kernel_batch`（需真实 Xray/Mihomo 二进制）、真实外网代理节点探测、存量库升级/回退演练、2C2G 容量压测：本机与普通 CI 均未执行。
+- 本地无 PostgreSQL 与 Docker：真实 Rust API 的 HTTP 冒烟、镜像构建与容器健康检查只在 CI 工作流中定义，尚未实际跑过。
+- `cargo test --locked --lib -- --ignored`（依赖 Node 转换器的 4 条用例）与转换器 `npm test`：本轮未重跑，已写入 CI。
+- 旧 PHP 接口与 Rust API 的逐字段实测对拍：未做；差异以代码核对记录在 `docs/contract-samples.md` 第 8 节。
+- 浏览器真实 API 联调、设置保存/清空、隐藏标签页、直接刷新等真实后端场景：仍只有模拟响应用例。
+
+### 下一步
+
+1. 在部署机或 GitHub Actions 首次运行新发布流程，确认备份/恢复演练记录、镜像摘要与空库 schema 校验结果。
+2. M2：补五个入口的行为测试、迁移版本清单与单次迁移任务；按第 4 节先做转换器离线对拍，再在隔离库双跑新旧转换，确认节点身份零漂移后切换为进程内 Rust 转换并移除 Node 子进程。
+3. M3/M4：按第 5 节顺序切换、全流程与回退演练，更新默认 Dockerfile/Compose/npm 脚本，移除旧自有实现；`deploy/update.sh` 目前只匹配 `ghcr.io/cytusc/node_list:`，尚未纳入 `node_list-web` 自动更新，需在 M4 前补齐。
