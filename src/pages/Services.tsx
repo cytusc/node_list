@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { MonitorData, Service } from "@/lib/monitor";
+import { useTheme } from "@/lib/theme";
 
 const labels: Record<Service["status"], string> = {
   healthy: "运行正常",
@@ -34,21 +35,7 @@ export default function Services() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem("node-theme") === "dark";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("node-theme", dark ? "dark" : "light");
-    } catch {
-      /* optional preference */
-    }
-  }, [dark]);
+  const { dark, toggle: toggleTheme } = useTheme();
   useEffect(() => {
     document.title = "服务监控 · Node Explorer";
     let active = true;
@@ -124,7 +111,7 @@ export default function Services() {
             variant="outline"
             size="icon"
             aria-label={dark ? "切换浅色主题" : "切换深色主题"}
-            onClick={() => setDark(!dark)}
+            onClick={toggleTheme}
           >
             {dark ? <Sun /> : <Moon />}
           </Button>

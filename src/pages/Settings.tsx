@@ -23,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useTheme } from "@/lib/theme";
 
 type QilanSettings = {
   configured: boolean;
@@ -54,22 +55,7 @@ export default function Settings() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem("node-theme") === "dark";
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("node-theme", dark ? "dark" : "light");
-    } catch {
-      /* optional preference */
-    }
-  }, [dark]);
+  const { dark, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     document.title = "设置 · Node Explorer";
@@ -192,7 +178,7 @@ export default function Settings() {
             variant="outline"
             size="icon"
             aria-label={dark ? "切换浅色主题" : "切换深色主题"}
-            onClick={() => setDark(!dark)}
+            onClick={toggleTheme}
           >
             {dark ? <Sun /> : <Moon />}
           </Button>
