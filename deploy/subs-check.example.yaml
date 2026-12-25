@@ -32,4 +32,3 @@ sub-urls-remote: []
 sub-urls:
   - https://raw.githubusercontent.com/firefoxmmx2/v2rayshare_subcription/main/subscription/clash_sub.yaml
   - https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/snippets/nodes.meta.yml
-  - https://raw.githubusercontent.com/Barabama/FreeNodes/main/nodes/wenode.txt

@@ -15,7 +15,7 @@ pub struct Definition {
     pub protocol: &'static str,
 }
 
-pub const DEFINITIONS: [Definition; 5] = [
+pub const DEFINITIONS: [Definition; 3] = [
     Definition {
         name: "proxio-all",
         url: "https://raw.githubusercontent.com/proxio-io/proxy-list/main/all.json",
@@ -33,18 +33,6 @@ pub const DEFINITIONS: [Definition; 5] = [
         url: "https://raw.githubusercontent.com/xyzs996/free-proxy-health-list/main/proxies/all/data.json",
         format: "xyzs996",
         protocol: "",
-    },
-    Definition {
-        name: "fmw86-socks5",
-        url: "https://raw.githubusercontent.com/fmw86/free-proxy-pool/main/socks5_residential.txt",
-        format: "lines",
-        protocol: "socks5",
-    },
-    Definition {
-        name: "fmw86-http",
-        url: "https://raw.githubusercontent.com/fmw86/free-proxy-pool/main/http_residential.txt",
-        format: "lines",
-        protocol: "http",
     },
 ];
 
@@ -208,19 +196,5 @@ mod tests {
         let items = parse(def, raw).expect("items");
         assert_eq!(items.len(), 1);
         assert_eq!(items[0]["name"], "xyzs996-all socks5://9.9.9.9:1080");
-    }
-
-    #[test]
-    fn parses_fmw86_socks5_lines() {
-        let def = Definition {
-            name: "fmw86-socks5",
-            url: "",
-            format: "lines",
-            protocol: "socks5",
-        };
-        let items = parse(def, b"5.6.7.8:1080\nbad\n9.10.11.12:1081\n").expect("items");
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0]["name"], "fmw86-socks5 socks5://5.6.7.8:1080");
-        assert_eq!(items[1]["name"], "fmw86-socks5 socks5://9.10.11.12:1081");
     }
 }

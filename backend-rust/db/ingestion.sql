@@ -1,9 +1,10 @@
 CREATE TABLE IF NOT EXISTS node_explorer_source_connections (
  version text NOT NULL, fingerprint text NOT NULL, canonical text NOT NULL,
  identity text NOT NULL REFERENCES node_explorer_node_registry(identity),
- first_seen_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(version,fingerprint), UNIQUE(identity)
 );
+-- The timestamp was never read or written by the Rust pipeline.
+ALTER TABLE node_explorer_source_connections DROP COLUMN IF EXISTS first_seen_at;
 CREATE TABLE IF NOT EXISTS node_explorer_source_batches (
  source text NOT NULL, digest text NOT NULL,
  version text NOT NULL, status text NOT NULL CHECK(status IN ('complete','partial','rejected')),

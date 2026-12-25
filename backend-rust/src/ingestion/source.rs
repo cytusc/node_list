@@ -453,7 +453,7 @@ pub async fn run() -> Result<(), String> {
 
     let enabled: Vec<String> = crate::config::env(
         "SOURCE_PROVIDERS",
-        "subs-check,proxio-all,Jakee-http,xyzs996-all,fmw86-socks5,fmw86-http",
+        "subs-check,proxio-all,Jakee-http,xyzs996-all",
     )
     .split(',')
     .map(|name| name.trim().to_string())

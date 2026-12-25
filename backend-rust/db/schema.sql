@@ -28,11 +28,11 @@ CREATE INDEX IF NOT EXISTS node_explorer_liveness_due
 CREATE TABLE IF NOT EXISTS node_explorer_exit_attempts (
   identity text PRIMARY KEY REFERENCES node_explorer_node_registry(identity) ON DELETE CASCADE,
   incarnation text NOT NULL, digest text NOT NULL, checked_at timestamptz NOT NULL,
-  next_at timestamptz NOT NULL, payload jsonb
+  next_at timestamptz NOT NULL
 );
--- Legacy rows were a full copy of the exit verdict that nothing read. Keep the
--- column nullable so an old writer can roll back, but Rust no longer writes it.
-ALTER TABLE node_explorer_exit_attempts ALTER COLUMN payload DROP NOT NULL;
+-- Legacy rows were a full copy of the exit verdict that nothing read. Existing
+-- databases drop the column once during the versioned schema migration.
+ALTER TABLE node_explorer_exit_attempts DROP COLUMN IF EXISTS payload;
 CREATE INDEX IF NOT EXISTS node_explorer_exit_due
   ON node_explorer_exit_attempts(next_at,identity);
 CREATE TABLE IF NOT EXISTS node_explorer_attribute_attempts (

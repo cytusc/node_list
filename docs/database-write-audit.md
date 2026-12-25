@@ -234,3 +234,13 @@ FROM node_explorer_exit_attempts;
    - `store::ensure_schema` 改为事务内 `pg_advisory_xact_lock('node-explorer-schema')` + `node_explorer_service_migrations` 版本行，统一执行 `schema.sql` + `ingestion.sql`；局部 `SCHEMA_SQL` 与 source 的重复执行全部移除。
 
 验证：`cargo test --locked --lib` 60 passed / 4 ignored，`cargo check --locked --bins` 通过；临时 PostgreSQL 18 容器验证空库 DDL 连续执行两次、生产 dump 存量升级（occurrence 表删除、registry/connection/batch/视图行数保留）、批量写入 SQL 抽样。主机 load 主要由同机 `ipguard-worker` 的 sing-box 进程贡献，node_list 各容器 CPU 均低于 1%，因此本轮不动内核并发参数。
+
+## 8. 2026-12-25 二次清理：无用列、孤儿数据与表膨胀
+
+运行态复核后删除两个无读取方的列，并清理孤儿 IP 属性与全文死元组：
+
+- `node_explorer_exit_attempts.payload`：所有 2,923 行均为 NULL，Rust 不再读写；实际 DROP COLUMN，schema 升至 `2026122502`。
+- `node_explorer_source_connections.first_seen_at`：Rust 查询和写入均不使用；实际 DROP COLUMN。
+- `node_explorer_ip_attributes` / `node_explorer_attribute_attempts`：删除 32 条已无任何 `node_explorer_exits.ip` 引用的孤儿记录。
+- 对全部 `node_explorer_*` 表执行 `VACUUM (FULL, ANALYZE)`，回收历史更新产生的死元组并释放 6 MB（49 MB → 43 MB）。
+- 移除失效 GitHub 来源 `fmw86-socks5`、`fmw86-http` 与 `Barabama/FreeNodes`；生产 `.env` 的 `SOURCE_PROVIDERS` 改为 `subs-check,qilan,proxio-all,xyzs996-all`，source-ingest 告警来源由 4 个降至 1 个（剩余 qilan 会话失效）。
