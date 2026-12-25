@@ -80,18 +80,27 @@ impl IppureClient {
     }
 
     pub fn new(origin: &str) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap_or_default();
+        Self::with_http(origin, http)
+    }
+
+    pub fn with_http(origin: &str, http: reqwest::Client) -> Self {
         IppureClient {
             origin: origin.trim_end_matches('/').to_string(),
-            http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(10))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
-                .unwrap_or_default(),
+            http,
             state: Mutex::new(SignState {
                 key: String::new(),
                 offset: 0,
             }),
         }
+    }
+
+    pub fn origin(&self) -> &str {
+        &self.origin
     }
 
     async fn get(&self, path: &str) -> Result<Value, Error> {
@@ -149,11 +158,11 @@ impl IppureClient {
                 .map_err(|_| Error::new("invalid-json"))?;
             let ok = payload.get("ok").and_then(Value::as_bool).unwrap_or(false);
             let data = payload.get("data").cloned().unwrap_or(Value::Null);
-            if data.is_null() && path.starts_with("/api/info/asn/botclass/") {
+            if ok && data.is_null() && path.starts_with("/api/info/asn/botclass/") {
                 return Ok(Value::Object(Map::new()));
             }
             if !ok || data.is_null() {
-                return Err(Error::new("upstream-refused"));
+                return Err(Error::new(payload_failure(&payload)));
             }
             return Ok(data);
         }
@@ -224,6 +233,19 @@ fn classify_transport(err: &reqwest::Error) -> String {
         "CONNECTION_RESET".into()
     } else {
         "NETWORK_ERROR".into()
+    }
+}
+
+fn payload_failure(payload: &Value) -> &'static str {
+    let message = payload
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if message.contains("quota") || message.contains("exhausted") {
+        "upstream-quota"
+    } else {
+        "upstream-refused"
     }
 }
 
@@ -376,4 +398,17 @@ pub fn shared_client() -> Arc<IppureClient> {
 
 pub fn result_json(result: &IppureResult) -> Value {
     serde_json::to_value(result).unwrap_or(json!({}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn payload_failure_distinguishes_daily_quota() {
+        let quota = json!({"ok": false, "message": "The quota is exhausted, come back tomorrow"});
+        assert_eq!(payload_failure(&quota), "upstream-quota");
+        let refused = json!({"ok": false});
+        assert_eq!(payload_failure(&refused), "upstream-refused");
+    }
 }

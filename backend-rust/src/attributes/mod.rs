@@ -13,6 +13,7 @@ use tokio::sync::{Mutex, Semaphore};
 
 use crate::collector::{IppureClient, IppureResult};
 use crate::ipcheck::{self, Evidence};
+use crate::kernel::{self, Batch, BatchItem, Engine};
 use crate::store::{PgPool, PgSettings};
 
 const ELIGIBLE: &str = r#"n.available AND e.ip<>'' AND e.payload->>'verified'='true' AND coalesce(e.payload->>'error','')=''
@@ -197,12 +198,56 @@ async fn after_provider(
     Ok(())
 }
 
+fn carrier_port_base() -> u16 {
+    crate::config::var("ATTRIBUTES_CARRIER_PORT_BASE")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(24000)
+}
+
+fn is_transport_code(code: &str) -> bool {
+    matches!(
+        code,
+        "TIMEOUT"
+            | "TLS_ERROR"
+            | "DNS_ERROR"
+            | "CONNECTION_RESET"
+            | "NETWORK_ERROR"
+            | "request-failed"
+    )
+}
+
+async fn carrier_items(
+    client: &tokio_postgres::Client,
+    limit: i64,
+) -> Result<Vec<BatchItem>, String> {
+    let sql = format!(
+        "SELECT n.identity,n.node FROM (SELECT DISTINCT ON (n.identity) n.identity,n.node FROM node_explorer_exits e JOIN node_explorer_node_registry n USING(identity) WHERE {ELIGIBLE} ORDER BY n.identity) n ORDER BY random() LIMIT $1"
+    );
+    let rows = client
+        .query(&sql, &[&limit])
+        .await
+        .map_err(|err| format!("attributes carriers: {err}"))?;
+    let mut items = Vec::new();
+    for row in rows {
+        let identity: String = row.get(0);
+        let node: Value = row.get(1);
+        if let Ok(proxy) = crate::domain::decode_proxy(&node) {
+            items.push(BatchItem { identity, proxy });
+            if items.len() >= 3 {
+                break;
+            }
+        }
+    }
+    Ok(items)
+}
+
 #[derive(Clone)]
 struct Lookup {
     evidence: Vec<Evidence>,
     risk: Option<IppureResult>,
     risk_error: String,
     risk_attempted: bool,
+    query_mode: String,
     country: String,
 }
 
@@ -245,12 +290,71 @@ struct Enricher {
 }
 
 impl Enricher {
+    async fn query_risk_via_carrier(&self, target: &str) -> (Option<IppureResult>, String, String) {
+        let items = match carrier_items(&self.client, 12).await {
+            Ok(items) => items,
+            Err(err) => {
+                tracing::warn!(error = %err, "IPPure carrier selection failed");
+                return (None, "no-carrier".into(), String::new());
+            }
+        };
+        if items.is_empty() {
+            return (None, "no-carrier".into(), String::new());
+        }
+        let batch = match Batch::start(items, carrier_port_base(), Some(Engine::Mihomo)).await {
+            Ok(batch) => batch,
+            Err(err) => {
+                tracing::warn!(error = ?err, "IPPure carrier kernel start failed");
+                return (None, "carrier-failed".into(), String::new());
+            }
+        };
+        let mut last_error = String::from("carrier-failed");
+        let mut carrier_independent = false;
+        for index in 0..batch.items.len() {
+            let Some(proxy_url) = batch.proxy_url(index) else {
+                continue;
+            };
+            let http = match kernel::build_client(&proxy_url, Duration::from_secs(10)).await {
+                Ok(http) => http,
+                Err(err) => {
+                    tracing::warn!(error = %err, carrier = %batch.items[index].identity, "IPPure carrier client failed");
+                    last_error = "carrier-failed".into();
+                    continue;
+                }
+            };
+            let client = IppureClient::with_http(self.risk.origin(), http);
+            match client.query(target).await {
+                Ok(risk) => return (Some(risk), String::new(), "carrier".into()),
+                Err(err) => {
+                    tracing::warn!(carrier = %batch.items[index].identity, target, code = %err.code, "IPPure carrier query failed");
+                    last_error = err.code.clone();
+                    if !is_transport_code(&err.code) && err.code != "upstream-quota" {
+                        carrier_independent = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if !carrier_independent && is_transport_code(&last_error) {
+            let direct = IppureClient::new(self.risk.origin());
+            match direct.query(target).await {
+                Ok(risk) => return (Some(risk), String::new(), "direct".into()),
+                Err(err) => {
+                    tracing::warn!(target, code = %err.code, "IPPure direct fallback failed");
+                    return (None, err.code, String::new());
+                }
+            }
+        }
+        (None, last_error, String::new())
+    }
+
     async fn lookup(&self, candidate: &Candidate) -> Lookup {
         let mut lookup = Lookup {
             evidence: Vec::new(),
             risk: None,
             risk_error: String::new(),
             risk_attempted: false,
+            query_mode: String::new(),
             country: String::new(),
         };
         if candidate.classification_missing {
@@ -274,16 +378,17 @@ impl Enricher {
                 lookup.risk_error = "quota-cooldown".into();
             } else {
                 lookup.risk_attempted = true;
-                match self.risk.query(&candidate.ip).await {
-                    Ok(risk) => {
+                match self.query_risk_via_carrier(&candidate.ip).await {
+                    (Some(risk), _, mode) => {
                         *self.risk_next.lock().await = Instant::now() + Duration::from_millis(1500);
                         let next = Utc::now() + chrono::Duration::milliseconds(1500);
                         let _ = after_provider(&self.client, "ippure", next).await;
+                        lookup.query_mode = mode;
                         lookup.risk = Some(risk);
                     }
-                    Err(err) => {
+                    (None, code, _) => {
                         *self.risk_next.lock().await = Instant::now() + Duration::from_secs(1800);
-                        lookup.risk_error = err.code;
+                        lookup.risk_error = code;
                         let next = Utc::now() + chrono::Duration::seconds(1800);
                         let _ = after_provider(&self.client, "ippure", next).await;
                     }
@@ -487,7 +592,7 @@ fn merge(candidate: &Candidate, lookup: &mut Lookup, now: DateTime<Utc>) -> Valu
         value.insert("riskQueryAttemptAt".into(), Value::String(stamp.clone()));
         value.insert("riskQueryStatus".into(), Value::String("success".into()));
         value.insert("riskQueryError".into(), Value::String(String::new()));
-        value.insert("queryMode".into(), Value::String("direct".into()));
+        value.insert("queryMode".into(), Value::String(lookup.query_mode.clone()));
         if lookup.evidence.iter().all(|e| e.provider != "ippure") {
             lookup.evidence.push(ipcheck::ippure_evidence(
                 &candidate.ip,
@@ -763,11 +868,10 @@ pub async fn run() -> Result<(), String> {
                     // Free enrichment may have saved partial data while
                     // IPPure is cooling down; keep the next free-provider
                     // retry from spinning on every poll tick.
-                    state
-                        .failed
-                        .lock()
-                        .await
-                        .insert(candidate.ip.clone(), Instant::now() + Duration::from_secs(60));
+                    state.failed.lock().await.insert(
+                        candidate.ip.clone(),
+                        Instant::now() + Duration::from_secs(60),
+                    );
                 }
                 drop(permit);
             });
@@ -807,6 +911,7 @@ mod tests {
             risk: None,
             risk_error: code.into(),
             risk_attempted: attempted,
+            query_mode: String::new(),
             country: String::new(),
         }
     }
@@ -847,5 +952,19 @@ mod tests {
         assert!(waiting.contains("riskQueryAttemptAt"));
         let ready = due_sql(true);
         assert!(!ready.contains(&gate));
+    }
+
+    #[test]
+    fn successful_carrier_risk_records_query_mode() {
+        let candidate = candidate();
+        let mut lookup = lookup(true, "");
+        lookup.query_mode = "carrier".into();
+        lookup.risk = Some(IppureResult {
+            ip: candidate.ip.clone(),
+            ..Default::default()
+        });
+        let value = merge(&candidate, &mut lookup, Utc::now());
+        assert_eq!(value["status"], "success");
+        assert_eq!(value["queryMode"], "carrier");
     }
 }

@@ -6,11 +6,11 @@
 
 ## 服务边界
 
-仅依赖 PostgreSQL 与供应商 HTTP API。自行轮询缺失数据；没有 Redis 队列、manager 调用、代理节点租约、下游任务、恢复或退役联动。属性请求直接从服务所在服务器发出，目标明确携带出口 IP，不通过待测节点转发，也不重新探测出口。
+仅依赖 PostgreSQL 与供应商 HTTP API。自行轮询缺失数据；没有 Redis 队列、manager 调用、下游任务、恢复或退役联动。分类和地区请求从服务所在服务器发出；IPPure 风险查询从当前可用、已验证节点中随机选取最多 3 个作为 carrier，经本机 Mihomo 代理转发。carrier 只改变 IPPure 看到的请求源地址，目标 IP 仍由接口路径携带，不重新探测出口。
 
 只写 `node_explorer_ip_attributes`、自有 `node_explorer_attribute_attempts`、`node_explorer_attribute_limits` 和自身 `node_explorer_service_status` 心跳。注册表、节点可用状态、出口事实、测活、生命周期、历史快照和通用任务均只读或不访问。住宅分类结果不再回写 `historical_residential`。
 
-复用现有 `ipcheck` 供应商客户端与分类模型、`collector` 的 IPPure 协议客户端和 ASN 缓存；HTTP 重试使用现有第三方 `go-retryablehttp`，PostgreSQL 使用 `pgx/v5`。没有另写供应商协议、通用任务系统或代理内核。
+复用现有 `ipcheck` 供应商客户端与分类模型、`collector` 的 IPPure 协议客户端和 ASN 缓存，以及 `kernel` 的 Mihomo 批处理启动能力；PostgreSQL 使用 `pgx/v5`/现有 Rust 连接池。没有另写供应商协议、通用任务系统或代理内核。
 
 ## 输入与补缺规则
 
@@ -43,6 +43,7 @@
 - 缺失组件失败或未完成后默认冷却 1800 秒，自有尝试表持久化，重启不会立即重试。
 - 供应商客户端保留来源隔离、缓存、配额头和 Retry-After；冷却时间另存自有 PostgreSQL 表，重启保留。Redis 限流依赖已删除。
 - IPPure 请求序列全局串行，成功序列间隔至少 1.5 秒；失败后对该上游冷却 30 分钟，避免为每个 IP 重复放大故障。HTTP 429/5xx 重试仍受单 IP 总预算约束。
+- 每次 IPPure 查询从当前可用、已验证节点中随机选择最多 3 个 carrier，通过本机 Mihomo 代理访问供应商；某个 carrier 出现传输失败或 `upstream-quota`（IPPure 每日配额耗尽）时轮换下一个 carrier，其他上游拒绝或签名失败立即停止。所有 carrier 均为传输失败时才允许直连兜底。成功时在属性中记录 `queryMode=carrier`（直连兜底为 `direct`），便于区分来源。
 - 调度按当前可用节点出口的 IP 去重后轮流处理，优先尚未真正请求过 IPPure 的 IP；IPPure 全局冷却期间不派发仅缺风险的 IP。免费地区/分类补全可以保存占位，但不会提前消耗该 IP 的 IPPure 重试时间；只有实际发起过 IPPure 尝试的 IP 才写入新的重试 `next_at`，避免冷却期批量把未查询 IP 推迟 6 小时。
 - 免费地区补缺先使用 ipwho.is；失败或限流时回退到 IP-API，并校验响应 IP。地区查询全局串行，成功序列间隔至少 2 秒；两个来源都失败时持久冷却 30 分钟。只保存国家代码供现有地区筛选和展示使用，不把单一地理库结果当成精确城市定位。
 - 执行前重检是否仍符合输入条件；地区兜底和其他属性查询共用此限制，只处理至少一个可用节点仍在使用的有效出口 IP。提交前重新查询并对仍在使用该 IP 的一个可用节点及其出口行加共享锁，持有到提交。
@@ -65,7 +66,7 @@ npm run build:attributes
 | ATTR_TIMEOUT_SECONDS | 45 | 5～120 秒，单 IP 总预算 |
 | ATTR_RETRY_SECONDS | 1800 | 10～86400 秒，仅缺失组件 |
 | IP_PROVIDERS | 空=现有全部来源 | ipinfo,ip-api,ipregistry,abuseipdb,ipapi,ip2location 子集 |
-| IPPURE_API_ORIGIN | https://api.123169.xyz | 直连风险供应商 |
+| IPPURE_API_ORIGIN | https://api.123169.xyz | 经当前可用节点 carrier 转发的风险供应商地址 |
 | ipwho.is / IP-API | 固定 API | 无需 token；仅在 IPPure 和已有数据均无国家代码时自动查询，ipwho.is 失败时使用 IP-API |
 | IPINFO_TOKEN / IP_API_PRO_KEY / IPREGISTRY_API_KEY / ABUSEIPDB_API_KEY | 空 | 对应来源凭证 |
 
@@ -76,11 +77,10 @@ npm run build:attributes
 ## 删除与精简
 
 - 删除旧 node-worker 的 exit-attributes 角色和 Config / Runner / admission / probes / schedule / paths / observations / limits 中的旧任务执行实现。
-- 删除风险承载节点筛选、manager 风险租约、代理重试和直连兜底链，改为唯一直接查询路径。
+- 删除旧的 manager 风险租约；Rust 实现重新在服务内按当前可用节点选择 carrier，通过复用的 Mihomo 代理转发 IPPure 请求，仅在 carrier 传输失败时直连兜底。
 - 删除属性/风险任务自续期、优先级通道、任务补投、住宅历史标记回写和无调用的 Redis taskqueue / ratelimit 包及依赖。
 - 删除旧 attributes-repair 命令；删除覆盖历史和不可用节点属性的 ip-type-clean 命令及部署脚本，避免继续绕过本服务写属性。
-- 删除无调用的 IPPure carrier 判断和仅供旧清洗使用的类型查询入口。
-- 保留供应商适配器，旧只读审计命令已删除。四个独立业务服务均不再依赖 manager；后续按用户要求删除 manager 及共享 Mihomo / Redis 部署，见 [退役记录](11-project-cleanup.md)。
+- 保留 IPPure carrier 转发能力与供应商适配器；旧只读审计命令已删除。四个独立业务服务均不再依赖 manager；后续按用户要求删除 manager 及共享 Mihomo / Redis 部署，见 [退役记录](11-project-cleanup.md)。
 
 ## 验收与切换
 
