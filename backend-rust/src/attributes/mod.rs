@@ -31,9 +31,29 @@ fn filters() -> String {
     )
 }
 
-fn due_sql() -> String {
+fn risk_only() -> String {
     format!(
-        "SELECT e.ip,coalesce(a.payload,'{{}}'::jsonb),(NOT coalesce({HAS_CLASS},false)),(position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success'),(coalesce(a.payload->>'country','')='') FROM (SELECT DISTINCT e.ip FROM node_explorer_exits e JOIN node_explorer_node_registry n USING(identity) WHERE {ELIGIBLE}) e LEFT JOIN node_explorer_ip_attributes a ON a.ip=e.ip AND coalesce(a.payload->>'ip',a.ip)=e.ip LEFT JOIN node_explorer_attribute_attempts t ON t.ip=e.ip WHERE (NOT coalesce({HAS_CLASS},false) OR (position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success') OR coalesce(a.payload->>'country','')='') AND (t.ip IS NULL OR t.next_at<=now()) ORDER BY coalesce(t.next_at,'1970-01-01'::timestamptz),e.ip LIMIT $1"
+        "((position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success') AND coalesce({HAS_CLASS},false) AND coalesce(a.payload->>'country','')<>'')"
+    )
+}
+
+/// IPv4 IPs without a recorded IPPure attempt. Legacy rows that only have a
+/// country/classification placeholder must stay eligible even when an old
+/// retry timestamp was written without ever calling IPPure.
+fn risk_unattempted() -> String {
+    "(position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success' AND coalesce(a.payload->>'riskQueryAttemptAt','')='')"
+        .to_string()
+}
+
+fn due_sql(allow_risk_waiting: bool) -> String {
+    let risk_gate = if allow_risk_waiting {
+        String::new()
+    } else {
+        format!(" AND NOT {}", risk_only())
+    };
+    let unattempted = risk_unattempted();
+    format!(
+        "SELECT e.ip,coalesce(a.payload,'{{}}'::jsonb),(NOT coalesce({HAS_CLASS},false)),(position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success'),(coalesce(a.payload->>'country','')='') FROM (SELECT DISTINCT e.ip FROM node_explorer_exits e JOIN node_explorer_node_registry n USING(identity) WHERE {ELIGIBLE}) e LEFT JOIN node_explorer_ip_attributes a ON a.ip=e.ip AND coalesce(a.payload->>'ip',a.ip)=e.ip LEFT JOIN node_explorer_attribute_attempts t ON t.ip=e.ip WHERE (NOT coalesce({HAS_CLASS},false) OR (position(':' in e.ip)=0 AND coalesce(a.payload->>'status','')<>'success') OR coalesce(a.payload->>'country','')=''){risk_gate} AND (t.ip IS NULL OR t.next_at<=now() OR {unattempted}) ORDER BY CASE WHEN {unattempted} THEN 0 ELSE 1 END,coalesce(t.next_at,'1970-01-01'::timestamptz),e.ip LIMIT $1"
     )
 }
 
@@ -94,9 +114,13 @@ pub async fn acquire(pool: &Arc<PgPool>) -> Result<tokio_postgres::Client, Strin
     Ok(client)
 }
 
-async fn due(client: &tokio_postgres::Client, limit: i64) -> Result<Vec<Candidate>, String> {
+async fn due(
+    client: &tokio_postgres::Client,
+    limit: i64,
+    allow_risk_waiting: bool,
+) -> Result<Vec<Candidate>, String> {
     let rows = client
-        .query(&due_sql(), &[&limit])
+        .query(&due_sql(allow_risk_waiting), &[&limit])
         .await
         .map_err(|err| format!("attributes due: {err}"))?;
     Ok(rows
@@ -122,6 +146,18 @@ async fn current(client: &tokio_postgres::Client, ip: &str) -> Result<bool, Stri
         .map_err(|err| format!("attributes current: {err}"))?
         .get(0);
     Ok(exists)
+}
+
+async fn provider_waiting(client: &tokio_postgres::Client, provider: &str) -> Result<bool, String> {
+    let next: Option<DateTime<Utc>> = client
+        .query_opt(
+            "SELECT next_at FROM node_explorer_attribute_limits WHERE provider=$1",
+            &[&provider],
+        )
+        .await
+        .map_err(|err| format!("provider limit: {err}"))?
+        .map(|row| row.get(0));
+    Ok(next.is_some_and(|next| next > Utc::now() + chrono::Duration::seconds(10)))
 }
 
 async fn before_provider(client: &tokio_postgres::Client, provider: &str) -> Result<(), String> {
@@ -186,6 +222,16 @@ fn has_data(lookup: &Lookup, ip: &str) -> bool {
                 || !e.company_type.is_empty()
                 || e.hosting.is_some())
     })
+}
+
+/// Risk is still missing because IPPure was not contacted (global cooldown).
+fn risk_deferred(candidate: &Candidate, lookup: &Lookup) -> bool {
+    candidate.risk_missing && !lookup.risk_attempted && lookup.risk.is_none()
+}
+
+/// Risk was actually requested for this IP and failed.
+fn risk_failed(candidate: &Candidate, lookup: &Lookup) -> bool {
+    candidate.risk_missing && lookup.risk_attempted && lookup.risk.is_none()
 }
 
 struct Enricher {
@@ -449,6 +495,15 @@ fn merge(candidate: &Candidate, lookup: &mut Lookup, now: DateTime<Utc>) -> Valu
                 &stamp,
             ));
         }
+    } else if lookup.risk_attempted && lookup.risk.is_none() {
+        // A real IPPure request for this IP failed. Record it so the row is not
+        // treated as "never attempted" after a restart or provider recovery.
+        value.insert("riskQueryAttemptAt".into(), Value::String(stamp.clone()));
+        value.insert("riskQueryStatus".into(), Value::String("error".into()));
+        value.insert(
+            "riskQueryError".into(),
+            Value::String(lookup.risk_error.clone()),
+        );
     }
     if value
         .get("country")
@@ -514,7 +569,10 @@ async fn save(
     lookup: &Lookup,
     retry: Duration,
 ) -> Result<(), String> {
-    if !has_data(lookup, &candidate.ip) {
+    let data = has_data(lookup, &candidate.ip);
+    let deferred = risk_deferred(candidate, lookup);
+    let failed_risk = risk_failed(candidate, lookup);
+    if !data && !failed_risk {
         return Ok(());
     }
     let tx = client
@@ -552,26 +610,32 @@ async fn save(
     let now = Utc::now();
     let mut lookup = lookup.clone();
     let value = merge(&candidate, &mut lookup, now);
-    tx.execute(
-        "INSERT INTO node_explorer_ip_attributes(ip,checked_at,payload) VALUES($1,$2,$3) ON CONFLICT(ip) DO UPDATE SET checked_at=EXCLUDED.checked_at,payload=EXCLUDED.payload",
-        &[&candidate.ip, &now, &value],
-    )
-    .await
-    .map_err(|err| format!("attributes upsert: {err}"))?;
-    tx.execute(
-        "UPDATE node_explorer_exits e SET pinned_attributes=$2 FROM node_explorer_node_registry n WHERE e.identity=n.identity AND e.ip=$1 AND n.available AND e.payload->>'verified'='true' AND ($2::jsonb->>'status'='success' OR jsonb_array_length(coalesce($2::jsonb->'classification'->'types','[]'::jsonb))>0)",
-        &[&candidate.ip, &value],
-    )
-    .await
-    .map_err(|err| format!("pinned attributes: {err}"))?;
-    let next =
-        now + chrono::Duration::from_std(retry).unwrap_or_else(|_| chrono::Duration::hours(1));
-    tx.execute(
-        "INSERT INTO node_explorer_attribute_attempts VALUES($1,$2,$3) ON CONFLICT(ip) DO UPDATE SET checked_at=EXCLUDED.checked_at,next_at=EXCLUDED.next_at",
-        &[&candidate.ip, &now, &next],
-    )
-    .await
-    .map_err(|err| format!("attempt upsert: {err}"))?;
+    if data || failed_risk {
+        tx.execute(
+            "INSERT INTO node_explorer_ip_attributes(ip,checked_at,payload) VALUES($1,$2,$3) ON CONFLICT(ip) DO UPDATE SET checked_at=EXCLUDED.checked_at,payload=EXCLUDED.payload",
+            &[&candidate.ip, &now, &value],
+        )
+        .await
+        .map_err(|err| format!("attributes upsert: {err}"))?;
+    }
+    if data {
+        tx.execute(
+            "UPDATE node_explorer_exits e SET pinned_attributes=$2 FROM node_explorer_node_registry n WHERE e.identity=n.identity AND e.ip=$1 AND n.available AND e.payload->>'verified'='true' AND ($2::jsonb->>'status'='success' OR jsonb_array_length(coalesce($2::jsonb->'classification'->'types','[]'::jsonb))>0)",
+            &[&candidate.ip, &value],
+        )
+        .await
+        .map_err(|err| format!("pinned attributes: {err}"))?;
+    }
+    if !deferred {
+        let next =
+            now + chrono::Duration::from_std(retry).unwrap_or_else(|_| chrono::Duration::hours(1));
+        tx.execute(
+            "INSERT INTO node_explorer_attribute_attempts VALUES($1,$2,$3) ON CONFLICT(ip) DO UPDATE SET checked_at=EXCLUDED.checked_at,next_at=EXCLUDED.next_at",
+            &[&candidate.ip, &now, &next],
+        )
+        .await
+        .map_err(|err| format!("attempt upsert: {err}"))?;
+    }
     tx.commit().await.map_err(|err| format!("commit: {err}"))?;
     Ok(())
 }
@@ -634,7 +698,13 @@ pub async fn run() -> Result<(), String> {
         failed.retain(|_, until| now < *until);
         let limit = (cfg.workers * 2 + failed.len()) as i64;
         drop(failed);
-        let candidates = match due(&owner, limit).await {
+        let candidates = match due(
+            &owner,
+            limit,
+            !provider_waiting(&owner, "ippure").await.unwrap_or(false),
+        )
+        .await
+        {
             Ok(candidates) => candidates,
             Err(err) => {
                 tracing::error!(error = %err, "attributes due failed");
@@ -664,18 +734,40 @@ pub async fn run() -> Result<(), String> {
                     return;
                 }
                 let lookup = state.enricher.lookup(&candidate).await;
-                if !has_data(&lookup, &candidate.ip) {
+                let data = has_data(&lookup, &candidate.ip);
+                let deferred = risk_deferred(&candidate, &lookup);
+                if !data && !lookup.risk_attempted {
+                    // Risk was deferred by the global provider cooldown rather
+                    // than tried for this IP. Do not consume its retry slot for
+                    // six hours; only back off briefly while other components
+                    // are still missing.
+                    let delay = if deferred {
+                        Duration::from_secs(60)
+                    } else {
+                        cfg.retry
+                    };
                     state
                         .failed
                         .lock()
                         .await
-                        .insert(candidate.ip.clone(), Instant::now() + cfg.retry);
+                        .insert(candidate.ip.clone(), Instant::now() + delay);
                     drop(permit);
                     return;
                 }
                 let mut saver = state.saver.lock().await;
                 if let Err(err) = save(&mut *saver, &candidate, &lookup, cfg.retry).await {
                     tracing::warn!(error = %err, ip = candidate.ip, "attributes save failed");
+                }
+                drop(saver);
+                if deferred {
+                    // Free enrichment may have saved partial data while
+                    // IPPure is cooling down; keep the next free-provider
+                    // retry from spinning on every poll tick.
+                    state
+                        .failed
+                        .lock()
+                        .await
+                        .insert(candidate.ip.clone(), Instant::now() + Duration::from_secs(60));
                 }
                 drop(permit);
             });
@@ -688,4 +780,72 @@ struct Shared {
     saver: Mutex<tokio_postgres::Client>,
     failed: Mutex<HashMap<String, Instant>>,
     semaphore: Arc<Semaphore>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candidate() -> Candidate {
+        Candidate {
+            ip: "198.51.100.10".into(),
+            previous: json!({
+                "ip": "198.51.100.10",
+                "country": "US",
+                "status": "error",
+                "error": "IP 风险属性待查询"
+            }),
+            classification_missing: false,
+            risk_missing: true,
+            country_missing: false,
+        }
+    }
+
+    fn lookup(attempted: bool, code: &str) -> Lookup {
+        Lookup {
+            evidence: Vec::new(),
+            risk: None,
+            risk_error: code.into(),
+            risk_attempted: attempted,
+            country: String::new(),
+        }
+    }
+
+    #[test]
+    fn failed_risk_attempt_is_recorded_without_losing_placeholder() {
+        let candidate = candidate();
+        let mut lookup = lookup(true, "upstream-refused");
+        assert!(risk_failed(&candidate, &lookup));
+        assert!(!risk_deferred(&candidate, &lookup));
+        let value = merge(&candidate, &mut lookup, Utc::now());
+        assert_eq!(value["status"], "error");
+        assert_eq!(value["error"], "IP 风险属性待查询");
+        assert_eq!(value["country"], "US");
+        assert_eq!(value["riskQueryStatus"], "error");
+        assert_eq!(value["riskQueryError"], "upstream-refused");
+        assert!(value.get("riskQueryAttemptAt").is_some());
+    }
+
+    #[test]
+    fn provider_cooldown_does_not_consume_risk_attempt() {
+        let candidate = candidate();
+        let mut lookup = lookup(false, "quota-cooldown");
+        assert!(risk_deferred(&candidate, &lookup));
+        assert!(!risk_failed(&candidate, &lookup));
+        let value = merge(&candidate, &mut lookup, Utc::now());
+        assert_eq!(value["status"], "error");
+        assert_eq!(value["country"], "US");
+        assert!(value.get("riskQueryAttemptAt").is_none());
+        assert!(value.get("riskQueryStatus").is_none());
+    }
+
+    #[test]
+    fn provider_cooldown_gates_risk_only_candidates() {
+        let gate = format!("AND NOT {}", risk_only());
+        let waiting = due_sql(false);
+        assert!(waiting.contains(&gate));
+        assert!(waiting.contains("riskQueryAttemptAt"));
+        let ready = due_sql(true);
+        assert!(!ready.contains(&gate));
+    }
 }
