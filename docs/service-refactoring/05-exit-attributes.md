@@ -8,7 +8,7 @@
 
 仅依赖 PostgreSQL 与供应商 HTTP API。自行轮询缺失数据；没有 Redis 队列、manager 调用、下游任务、恢复或退役联动。分类和地区请求从服务所在服务器发出；IPPure 风险查询从当前可用、已验证节点中随机选取最多 3 个作为 carrier，经本机 Mihomo 代理转发。carrier 只改变 IPPure 看到的请求源地址，目标 IP 仍由接口路径携带，不重新探测出口。
 
-只写 `node_explorer_ip_attributes`、自有 `node_explorer_attribute_attempts`、`node_explorer_attribute_limits` 和自身 `node_explorer_service_status` 心跳。注册表、节点可用状态、出口事实、测活、生命周期、历史快照和通用任务均只读或不访问。住宅分类结果不再回写 `historical_residential`。
+只写 `node_explorer_ip_attributes`、自有 `node_explorer_attribute_attempts`、`node_explorer_attribute_limits`、`node_explorer_ippure_carriers` 和自身 `node_explorer_service_status` 心跳。注册表、节点可用状态、出口事实、测活、生命周期、历史快照和通用任务均只读或不访问。住宅分类结果不再回写 `historical_residential`。
 
 复用现有 `ipcheck` 供应商客户端与分类模型、`collector` 的 IPPure 协议客户端和 ASN 缓存，以及 `kernel` 的 Mihomo 批处理启动能力；PostgreSQL 使用 `pgx/v5`/现有 Rust 连接池。没有另写供应商协议、通用任务系统或代理内核。
 
@@ -42,9 +42,10 @@
 - 默认 3 个 worker、每 IP 总预算 45 秒，最多在途 worker 数量的任务；同 IP 不并发。
 - 缺失组件失败或未完成后默认冷却 1800 秒，自有尝试表持久化，重启不会立即重试。
 - 供应商客户端保留来源隔离、缓存、配额头和 Retry-After；冷却时间另存自有 PostgreSQL 表，重启保留。Redis 限流依赖已删除。
-- IPPure 请求序列全局串行，成功序列间隔至少 1.5 秒；失败后对该上游冷却 30 分钟，避免为每个 IP 重复放大故障。HTTP 429/5xx 重试仍受单 IP 总预算约束。
-- 每次 IPPure 查询从当前可用、已验证节点中随机选择最多 3 个 carrier，通过本机 Mihomo 代理访问供应商；某个 carrier 出现传输失败或 `upstream-quota`（IPPure 每日配额耗尽）时轮换下一个 carrier，其他上游拒绝或签名失败立即停止。所有 carrier 均为传输失败时才允许直连兜底。成功时在属性中记录 `queryMode=carrier`（直连兜底为 `direct`），便于区分来源。
-- 调度按当前可用节点出口的 IP 去重后轮流处理，优先尚未真正请求过 IPPure 的 IP；IPPure 全局冷却期间不派发仅缺风险的 IP。免费地区/分类补全可以保存占位，但不会提前消耗该 IP 的 IPPure 重试时间；只有实际发起过 IPPure 尝试的 IP 才写入新的重试 `next_at`，避免冷却期批量把未查询 IP 推迟 6 小时。
+- IPPure 请求序列全局串行，成功及目标级拒绝的序列间隔至少 1.5 秒；只有服务级错误（HTTP 5xx、未知错误或直连兜底失败）才对该上游全局冷却 30 分钟，避免为单个出口或单个目标放大故障。
+- 每次 IPPure 查询从当前可用、已验证节点中按实际出口 IP 去重，优先最久未使用且不在冷却中的出口 IP，随机打散后最多选择 3 个不同出口作为 carrier，通过本机 Mihomo 代理访问供应商；carrier 只改变 IPPure 看到的请求源地址，目标 IP 仍由接口路径携带。传输失败、`upstream-quota`、HTTP 403/429 等归因到当前 carrier 出口：写入 `node_explorer_ippure_carriers` 并冷却该出口（配额耗尽默认 6 小时，403/429 默认 30 分钟且 429 优先遵循 Retry-After（秒数或 HTTP 日期，不设上限），其他传输失败默认 30 分钟），继续尝试下一个不同出口；若取样的全部出口都返回 403/429/`upstream-refused`/`signature-failed`/`invalid-json`，按服务级错误冷却 IPPure 30 分钟；只要混有传输错误或配额耗尽，就只按出口级失败处理。`incomplete-data`/`ip-mismatch` 等目标数据问题只记入该目标并进入 6 小时重试，不冷却 IPPure。无可用 carrier 或 Mihomo 启动失败时不消耗目标重试额度，仅短退避。成功时在属性中记录 `queryMode=carrier`（直连兜底为 `direct`），便于区分来源。
+- 服务器直连兜底默认关闭（`IPPURE_DIRECT_FALLBACK=0`）；显式开启后仅在全部 carrier 传输失败时直连，直连失败按服务级错误处理。
+- 调度按当前可用节点出口的 IP 去重后轮流处理，优先尚未真正请求过 IPPure 的 IP；正在执行中的目标 IP 跨调度周期保持占用并在任务结束（含提前返回）时释放，避免重复派发；IPPure 全局冷却期间不派发仅缺风险的 IP。免费地区/分类补全可以保存占位，但不会提前消耗该 IP 的 IPPure 重试时间；只有 IPPure 实际返回了该目标的结果（成功或目标级拒绝）才写入新的重试 `next_at`，避免 carrier 或冷却问题批量把未查询 IP 推迟 6 小时。
 - 免费地区补缺先使用 ipwho.is；失败或限流时回退到 IP-API，并校验响应 IP。地区查询全局串行，成功序列间隔至少 2 秒；两个来源都失败时持久冷却 30 分钟。只保存国家代码供现有地区筛选和展示使用，不把单一地理库结果当成精确城市定位。
 - 执行前重检是否仍符合输入条件；地区兜底和其他属性查询共用此限制，只处理至少一个可用节点仍在使用的有效出口 IP。提交前重新查询并对仍在使用该 IP 的一个可用节点及其出口行加共享锁，持有到提交。
 - 若最后一个可用使用者已失活、换 IP 或 incarnation 不匹配，丢弃迟到结果；若另一个可用节点仍使用同 IP，结果仍可保存。
@@ -67,6 +68,8 @@ npm run build:attributes
 | ATTR_RETRY_SECONDS | 1800 | 10～86400 秒，仅缺失组件 |
 | IP_PROVIDERS | 空=现有全部来源 | ipinfo,ip-api,ipregistry,abuseipdb,ipapi,ip2location 子集 |
 | IPPURE_API_ORIGIN | https://api.123169.xyz | 经当前可用节点 carrier 转发的风险供应商地址 |
+| IPPURE_EXIT_FAIL_COOLDOWN_SECONDS / IPPURE_EXIT_QUOTA_COOLDOWN_SECONDS / IPPURE_EXIT_HTTP_COOLDOWN_SECONDS | 1800 / 21600 / 1800 | carrier 出口级冷却：传输失败 / 配额耗尽 / 403·429 等拒绝 |
+| IPPURE_DIRECT_FALLBACK | 0 | 1 时允许全部 carrier 传输失败后直连兜底 |
 | ipwho.is / IP-API | 固定 API | 无需 token；仅在 IPPure 和已有数据均无国家代码时自动查询，ipwho.is 失败时使用 IP-API |
 | IPINFO_TOKEN / IP_API_PRO_KEY / IPREGISTRY_API_KEY / ABUSEIPDB_API_KEY | 空 | 对应来源凭证 |
 

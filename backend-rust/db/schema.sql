@@ -43,6 +43,16 @@ CREATE INDEX IF NOT EXISTS node_explorer_attribute_due
 CREATE TABLE IF NOT EXISTS node_explorer_attribute_limits (
   provider text PRIMARY KEY, next_at timestamptz NOT NULL
 );
+-- Per-carrier-exit pacing and cooldown for IPPure, keyed by the carrier's
+-- actual exit IP so nodes that share an exit share the same state.
+CREATE TABLE IF NOT EXISTS node_explorer_ippure_carriers (
+  ip text PRIMARY KEY,
+  last_used_at timestamptz,
+  next_at timestamptz,
+  failures integer NOT NULL DEFAULT 0,
+  last_error text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS node_explorer_service_status (
   service text PRIMARY KEY, updated_at timestamptz NOT NULL,
   payload jsonb NOT NULL DEFAULT '{}'

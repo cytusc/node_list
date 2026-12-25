@@ -72,6 +72,34 @@ pub struct Config {
     pub timeout: Duration,
     pub retry: Duration,
     pub poll: Duration,
+    pub carrier_policy: CarrierPolicy,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CarrierPolicy {
+    pub exit_fail_cooldown: Duration,
+    pub exit_quota_cooldown: Duration,
+    pub exit_block_cooldown: Duration,
+    pub allow_direct: bool,
+}
+
+fn env_seconds(name: &str, default: u64) -> Duration {
+    Duration::from_secs(
+        crate::config::var(name)
+            .and_then(|raw| raw.trim().parse().ok())
+            .unwrap_or(default),
+    )
+}
+
+impl CarrierPolicy {
+    pub fn from_env() -> Self {
+        CarrierPolicy {
+            exit_fail_cooldown: env_seconds("IPPURE_EXIT_FAIL_COOLDOWN_SECONDS", 1800),
+            exit_quota_cooldown: env_seconds("IPPURE_EXIT_QUOTA_COOLDOWN_SECONDS", 21600),
+            exit_block_cooldown: env_seconds("IPPURE_EXIT_HTTP_COOLDOWN_SECONDS", 1800),
+            allow_direct: crate::config::env_flag("IPPURE_DIRECT_FALLBACK", false),
+        }
+    }
 }
 
 impl Config {
@@ -95,6 +123,7 @@ impl Config {
                     .unwrap_or(21600),
             ),
             poll: Duration::from_secs(1),
+            carrier_policy: CarrierPolicy::from_env(),
         }
     }
 }
@@ -207,32 +236,98 @@ fn carrier_port_base() -> u16 {
 fn is_transport_code(code: &str) -> bool {
     matches!(
         code,
-        "TIMEOUT"
-            | "TLS_ERROR"
-            | "DNS_ERROR"
-            | "CONNECTION_RESET"
-            | "NETWORK_ERROR"
-            | "request-failed"
+        "TIMEOUT" | "TLS_ERROR" | "DNS_ERROR" | "CONNECTION_RESET" | "NETWORK_ERROR"
+    )
+}
+
+/// Which layer a failed IPPure query belongs to. Only provider-wide failures
+/// may cool down IPPure globally; carrier failures cool down the carrier exit
+/// and target failures only consume that target's retry budget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ErrorScope {
+    Carrier,
+    Target,
+    Provider,
+}
+
+fn risk_error_scope(code: &str) -> ErrorScope {
+    if is_transport_code(code) || code == "carrier-failed" {
+        return ErrorScope::Carrier;
+    }
+    match code {
+        "upstream-quota" | "http-403" | "http-429" | "upstream-refused" | "signature-failed"
+        | "invalid-json" => ErrorScope::Carrier,
+        "incomplete-data" | "ip-mismatch" | "invalid-percentage" | "request-failed"
+        | "unsupported-ipv6" => ErrorScope::Target,
+        _ => ErrorScope::Provider,
+    }
+}
+
+/// Carrier-dependent rejections that still indicate upstream blocking when
+/// every sampled exit hits them.
+fn is_block_code(code: &str) -> bool {
+    matches!(
+        code,
+        "http-403" | "http-429" | "upstream-refused" | "signature-failed" | "invalid-json"
+    )
+}
+
+/// Only when every attempted carrier was rejected with a blocking code does
+/// the failure point at IPPure itself; mixed transport or quota errors stay
+/// carrier-level.
+fn all_carriers_blocked(codes: &[String]) -> bool {
+    !codes.is_empty() && codes.iter().all(|code| is_block_code(code))
+}
+
+fn carrier_cooldown(policy: &CarrierPolicy, code: &str, retry_after: Option<Duration>) -> Duration {
+    match code {
+        "upstream-quota" => policy.exit_quota_cooldown,
+        // A server-provided Retry-After is a lower bound; never shorten it to
+        // the default block cooldown.
+        "http-429" => retry_after
+            .unwrap_or(policy.exit_block_cooldown)
+            .max(Duration::from_secs(1)),
+        "http-403" | "upstream-refused" | "signature-failed" | "invalid-json" => {
+            policy.exit_block_cooldown
+        }
+        _ => policy.exit_fail_cooldown,
+    }
+}
+
+/// Adds an untrusted cooldown to `now` without panicking when the value falls
+/// outside chrono's representable date range; such a wait saturates to the
+/// maximum date instead of retrying early.
+fn retry_deadline(now: DateTime<Utc>, cooldown: Duration) -> DateTime<Utc> {
+    chrono::Duration::from_std(cooldown)
+        .ok()
+        .and_then(|delta| now.checked_add_signed(delta))
+        .unwrap_or(DateTime::<Utc>::MAX_UTC)
+}
+
+/// Least-recently-used exit IPs come first; `random()` picks the node for an
+/// exit IP shared by several nodes and breaks ties between unused exit IPs.
+fn carrier_sql() -> String {
+    format!(
+        "SELECT c.ip,c.identity,c.node FROM (SELECT DISTINCT ON (e.ip) e.ip AS ip,n.identity,n.node,coalesce(s.last_used_at,'epoch'::timestamptz) AS last_used_at FROM node_explorer_exits e JOIN node_explorer_node_registry n USING(identity) LEFT JOIN node_explorer_ippure_carriers s ON s.ip=e.ip WHERE {ELIGIBLE} AND e.ip<>$2 AND (s.next_at IS NULL OR s.next_at<=now()) ORDER BY e.ip,random()) c ORDER BY c.last_used_at ASC,random() LIMIT $1"
     )
 }
 
 async fn carrier_items(
     client: &tokio_postgres::Client,
     limit: i64,
-) -> Result<Vec<BatchItem>, String> {
-    let sql = format!(
-        "SELECT n.identity,n.node FROM (SELECT DISTINCT ON (n.identity) n.identity,n.node FROM node_explorer_exits e JOIN node_explorer_node_registry n USING(identity) WHERE {ELIGIBLE} ORDER BY n.identity) n ORDER BY random() LIMIT $1"
-    );
+    target: &str,
+) -> Result<Vec<(String, BatchItem)>, String> {
     let rows = client
-        .query(&sql, &[&limit])
+        .query(&carrier_sql(), &[&limit, &target])
         .await
         .map_err(|err| format!("attributes carriers: {err}"))?;
     let mut items = Vec::new();
     for row in rows {
-        let identity: String = row.get(0);
-        let node: Value = row.get(1);
+        let exit_ip: String = row.get(0);
+        let identity: String = row.get(1);
+        let node: Value = row.get(2);
         if let Ok(proxy) = crate::domain::decode_proxy(&node) {
-            items.push(BatchItem { identity, proxy });
+            items.push((exit_ip, BatchItem { identity, proxy }));
             if items.len() >= 3 {
                 break;
             }
@@ -269,20 +364,35 @@ fn has_data(lookup: &Lookup, ip: &str) -> bool {
     })
 }
 
-/// Risk is still missing because IPPure was not contacted (global cooldown).
+/// Risk is still missing because IPPure was not contacted for this IP
+/// (global cooldown, no carrier available, or a carrier-side failure).
 fn risk_deferred(candidate: &Candidate, lookup: &Lookup) -> bool {
     candidate.risk_missing && !lookup.risk_attempted && lookup.risk.is_none()
 }
 
-/// Risk was actually requested for this IP and failed.
+/// IPPure was reached for this IP and rejected the target data.
 fn risk_failed(candidate: &Candidate, lookup: &Lookup) -> bool {
     candidate.risk_missing && lookup.risk_attempted && lookup.risk.is_none()
+}
+
+enum RiskOutcome {
+    Success {
+        risk: IppureResult,
+        mode: &'static str,
+    },
+    /// IPPure answered about this target IP but the data is unusable.
+    TargetFailed(String),
+    /// No carrier could reach IPPure; the target keeps its retry slot.
+    CarrierUnavailable(String),
+    /// IPPure itself is unhealthy or rate-limiting globally.
+    ProviderFailed(String),
 }
 
 struct Enricher {
     classification: ipcheck::Client,
     risk: Arc<IppureClient>,
     client: tokio_postgres::Client,
+    carrier_policy: CarrierPolicy,
     risk_lock: Mutex<()>,
     geo_lock: Mutex<()>,
     risk_next: Mutex<Instant>,
@@ -290,62 +400,185 @@ struct Enricher {
 }
 
 impl Enricher {
-    async fn query_risk_via_carrier(&self, target: &str) -> (Option<IppureResult>, String, String) {
-        let items = match carrier_items(&self.client, 12).await {
+    async fn mark_carrier_success(&self, exit_ip: &str) {
+        if exit_ip.is_empty() {
+            return;
+        }
+        if let Err(err) = self
+            .client
+            .execute(
+                "INSERT INTO node_explorer_ippure_carriers(ip,last_used_at,failures,last_error,updated_at) VALUES($1,now(),0,'',now()) ON CONFLICT(ip) DO UPDATE SET last_used_at=now(),next_at=NULL,failures=0,last_error='',updated_at=now()",
+                &[&exit_ip],
+            )
+            .await
+        {
+            tracing::warn!(error = %err, carrier_exit_ip = exit_ip, "IPPure carrier state write failed");
+        }
+    }
+
+    async fn mark_carrier_failure(&self, exit_ip: &str, code: &str, retry_after: Option<Duration>) {
+        if exit_ip.is_empty() {
+            return;
+        }
+        let cooldown = carrier_cooldown(&self.carrier_policy, code, retry_after);
+        let next = retry_deadline(Utc::now(), cooldown);
+        if let Err(err) = self
+            .client
+            .execute(
+                "INSERT INTO node_explorer_ippure_carriers(ip,last_used_at,next_at,failures,last_error,updated_at) VALUES($1,now(),$2,1,$3,now()) ON CONFLICT(ip) DO UPDATE SET last_used_at=now(),next_at=greatest(coalesce(node_explorer_ippure_carriers.next_at,'epoch'::timestamptz),EXCLUDED.next_at),failures=node_explorer_ippure_carriers.failures+1,last_error=EXCLUDED.last_error,updated_at=now()",
+                &[&exit_ip, &next, &code],
+            )
+            .await
+        {
+            tracing::warn!(error = %err, carrier_exit_ip = exit_ip, "IPPure carrier state write failed");
+        }
+        tracing::warn!(
+            carrier_exit_ip = exit_ip,
+            code,
+            scope = "carrier-exit",
+            cooldown_seconds = cooldown.as_secs(),
+            next_at = %next.to_rfc3339(),
+            "IPPure carrier exit cooled down"
+        );
+    }
+
+    async fn query_risk_via_carrier(&self, target: &str) -> RiskOutcome {
+        let items = match carrier_items(&self.client, 12, target).await {
             Ok(items) => items,
             Err(err) => {
-                tracing::warn!(error = %err, "IPPure carrier selection failed");
-                return (None, "no-carrier".into(), String::new());
+                tracing::warn!(error = %err, target, "IPPure carrier selection failed");
+                return RiskOutcome::CarrierUnavailable("no-carrier".into());
             }
         };
         if items.is_empty() {
-            return (None, "no-carrier".into(), String::new());
+            tracing::warn!(target, scope = "local", "IPPure carrier selection empty");
+            return RiskOutcome::CarrierUnavailable("no-carrier".into());
         }
-        let batch = match Batch::start(items, carrier_port_base(), Some(Engine::Mihomo)).await {
+        let mut exit_ips = Vec::with_capacity(items.len());
+        let mut batch_items = Vec::with_capacity(items.len());
+        for (exit_ip, item) in items {
+            exit_ips.push(exit_ip);
+            batch_items.push(item);
+        }
+        let batch = match Batch::start(batch_items, carrier_port_base(), Some(Engine::Mihomo)).await
+        {
             Ok(batch) => batch,
             Err(err) => {
-                tracing::warn!(error = ?err, "IPPure carrier kernel start failed");
-                return (None, "carrier-failed".into(), String::new());
+                tracing::warn!(error = ?err, target, scope = "local", "IPPure carrier kernel start failed");
+                return RiskOutcome::CarrierUnavailable("carrier-failed".into());
             }
         };
         let mut last_error = String::from("carrier-failed");
-        let mut carrier_independent = false;
+        let mut failed_codes: Vec<String> = Vec::new();
         for index in 0..batch.items.len() {
+            let exit_ip = exit_ips.get(index).map(String::as_str).unwrap_or("");
             let Some(proxy_url) = batch.proxy_url(index) else {
                 continue;
             };
+            let started = Instant::now();
             let http = match kernel::build_client(&proxy_url, Duration::from_secs(10)).await {
                 Ok(http) => http,
                 Err(err) => {
-                    tracing::warn!(error = %err, carrier = %batch.items[index].identity, "IPPure carrier client failed");
+                    tracing::warn!(error = %err, carrier = %batch.items[index].identity, carrier_exit_ip = exit_ip, target, "IPPure carrier client failed");
                     last_error = "carrier-failed".into();
+                    failed_codes.push(last_error.clone());
                     continue;
                 }
             };
             let client = IppureClient::with_http(self.risk.origin(), http);
             match client.query(target).await {
-                Ok(risk) => return (Some(risk), String::new(), "carrier".into()),
+                Ok(risk) => {
+                    let elapsed_ms = started.elapsed().as_millis() as u64;
+                    self.mark_carrier_success(exit_ip).await;
+                    tracing::info!(
+                        carrier = %batch.items[index].identity,
+                        carrier_exit_ip = exit_ip,
+                        target,
+                        elapsed_ms,
+                        "IPPure carrier query succeeded"
+                    );
+                    return RiskOutcome::Success {
+                        risk,
+                        mode: "carrier",
+                    };
+                }
                 Err(err) => {
-                    tracing::warn!(carrier = %batch.items[index].identity, target, code = %err.code, "IPPure carrier query failed");
+                    tracing::warn!(
+                        carrier = %batch.items[index].identity,
+                        carrier_exit_ip = exit_ip,
+                        attempt = index + 1,
+                        target,
+                        code = %err.code,
+                        detail = %err.detail,
+                        retry_after_seconds = err.retry_after.map(|d| d.as_secs()),
+                        elapsed_ms = started.elapsed().as_millis() as u64,
+                        "IPPure carrier query failed"
+                    );
                     last_error = err.code.clone();
-                    if !is_transport_code(&err.code) && err.code != "upstream-quota" {
-                        carrier_independent = true;
-                        break;
+                    match risk_error_scope(&err.code) {
+                        ErrorScope::Target => {
+                            self.mark_carrier_success(exit_ip).await;
+                            tracing::warn!(target, code = %err.code, detail = %err.detail, scope = "target", "IPPure rejected target data");
+                            return RiskOutcome::TargetFailed(err.code);
+                        }
+                        ErrorScope::Provider => {
+                            tracing::warn!(target, code = %err.code, detail = %err.detail, scope = "provider", "IPPure provider-level failure");
+                            return RiskOutcome::ProviderFailed(err.code);
+                        }
+                        ErrorScope::Carrier => {
+                            failed_codes.push(err.code.clone());
+                            self.mark_carrier_failure(exit_ip, &err.code, err.retry_after)
+                                .await;
+                        }
                     }
                 }
             }
         }
-        if !carrier_independent && is_transport_code(&last_error) {
+        if self.carrier_policy.allow_direct && is_transport_code(&last_error) {
             let direct = IppureClient::new(self.risk.origin());
+            let started = Instant::now();
             match direct.query(target).await {
-                Ok(risk) => return (Some(risk), String::new(), "direct".into()),
+                Ok(risk) => {
+                    tracing::info!(
+                        target,
+                        query_mode = "direct",
+                        elapsed_ms = started.elapsed().as_millis() as u64,
+                        "IPPure direct fallback succeeded"
+                    );
+                    return RiskOutcome::Success {
+                        risk,
+                        mode: "direct",
+                    };
+                }
                 Err(err) => {
-                    tracing::warn!(target, code = %err.code, "IPPure direct fallback failed");
-                    return (None, err.code, String::new());
+                    tracing::warn!(target, code = %err.code, detail = %err.detail, elapsed_ms = started.elapsed().as_millis() as u64, "IPPure direct fallback failed");
+                    return match risk_error_scope(&err.code) {
+                        ErrorScope::Target => RiskOutcome::TargetFailed(err.code),
+                        _ => RiskOutcome::ProviderFailed(err.code),
+                    };
                 }
             }
         }
-        (None, last_error, String::new())
+        if all_carriers_blocked(&failed_codes) {
+            tracing::warn!(
+                target,
+                code = %last_error,
+                carriers = failed_codes.len(),
+                codes = ?failed_codes,
+                scope = "provider",
+                "IPPure rejected every sampled carrier"
+            );
+            return RiskOutcome::ProviderFailed(last_error);
+        }
+        tracing::warn!(
+            target,
+            code = %last_error,
+            carriers = failed_codes.len(),
+            codes = ?failed_codes,
+            scope = "carrier-pool",
+            "IPPure carriers unavailable"
+        );
+        RiskOutcome::CarrierUnavailable(last_error)
     }
 
     async fn lookup(&self, candidate: &Candidate) -> Lookup {
@@ -377,20 +610,38 @@ impl Enricher {
             if !ready {
                 lookup.risk_error = "quota-cooldown".into();
             } else {
-                lookup.risk_attempted = true;
                 match self.query_risk_via_carrier(&candidate.ip).await {
-                    (Some(risk), _, mode) => {
+                    RiskOutcome::Success { risk, mode } => {
+                        lookup.risk_attempted = true;
                         *self.risk_next.lock().await = Instant::now() + Duration::from_millis(1500);
                         let next = Utc::now() + chrono::Duration::milliseconds(1500);
                         let _ = after_provider(&self.client, "ippure", next).await;
-                        lookup.query_mode = mode;
+                        lookup.query_mode = mode.to_string();
                         lookup.risk = Some(risk);
                     }
-                    (None, code, _) => {
+                    RiskOutcome::TargetFailed(code) => {
+                        // IPPure answered; keep normal spacing and let this
+                        // target consume its own retry budget.
+                        lookup.risk_attempted = true;
+                        lookup.risk_error = code.clone();
+                        *self.risk_next.lock().await = Instant::now() + Duration::from_millis(1500);
+                        let next = Utc::now() + chrono::Duration::milliseconds(1500);
+                        let _ = after_provider(&self.client, "ippure", next).await;
+                        tracing::warn!(target = %candidate.ip, code = %code, scope = "target", "IPPure target rejected; retry deferred");
+                    }
+                    RiskOutcome::ProviderFailed(code) => {
+                        lookup.risk_error = code.clone();
                         *self.risk_next.lock().await = Instant::now() + Duration::from_secs(1800);
-                        lookup.risk_error = code;
                         let next = Utc::now() + chrono::Duration::seconds(1800);
                         let _ = after_provider(&self.client, "ippure", next).await;
+                        tracing::warn!(target = %candidate.ip, code = %code, scope = "provider", next_at = %next.to_rfc3339(), "IPPure global cooldown started");
+                    }
+                    RiskOutcome::CarrierUnavailable(code) => {
+                        // No IPPure answer was obtained; do not consume the
+                        // target's retry slot and do not cool the provider.
+                        lookup.risk_error = code.clone();
+                        *self.risk_next.lock().await = Instant::now() + Duration::from_secs(60);
+                        tracing::warn!(target = %candidate.ip, code = %code, scope = "execution", retry_seconds = 60, "IPPure carriers unavailable; target deferred");
                     }
                 }
             }
@@ -764,20 +1015,15 @@ pub async fn run() -> Result<(), String> {
     let pool = PgPool::connect(PgSettings::from_env()).await?;
     crate::store::ensure_schema(&pool).await?;
     let owner = acquire(&pool).await?;
-    let client = pool
-        .settings()
-        .dedicated("node-attributes-client")
-        .await?;
-    let saver = pool
-        .settings()
-        .dedicated("node-attributes-saver")
-        .await?;
+    let client = pool.settings().dedicated("node-attributes-client").await?;
+    let saver = pool.settings().dedicated("node-attributes-saver").await?;
     let cfg = Config::from_env();
     let shared = Arc::new(Shared {
         enricher: Enricher {
             classification: ipcheck::Client::from_env(),
             risk: Arc::new(IppureClient::from_env()),
             client,
+            carrier_policy: cfg.carrier_policy,
             risk_lock: Mutex::new(()),
             geo_lock: Mutex::new(()),
             risk_next: Mutex::new(Instant::now()),
@@ -785,6 +1031,7 @@ pub async fn run() -> Result<(), String> {
         },
         saver: Mutex::new(saver),
         failed: Mutex::new(HashMap::new()),
+        inflight: Inflight::default(),
         semaphore: Arc::new(Semaphore::new(cfg.workers)),
     });
     heartbeat(&owner, true).await?;
@@ -803,35 +1050,42 @@ pub async fn run() -> Result<(), String> {
         failed.retain(|_, until| now < *until);
         let limit = (cfg.workers * 2 + failed.len()) as i64;
         drop(failed);
-        let candidates = match due(
-            &owner,
-            limit,
-            !provider_waiting(&owner, "ippure").await.unwrap_or(false),
-        )
-        .await
-        {
+        let provider_ready = !provider_waiting(&owner, "ippure").await.unwrap_or(false);
+        // Mirror before_provider's 10s threshold so an in-process backoff
+        // (carrier-pool failure) also stops fetching risk-only candidates.
+        let risk_waiting = {
+            let next = shared.enricher.risk_next.lock().await;
+            next.saturating_duration_since(Instant::now()) > Duration::from_secs(10)
+        };
+        let candidates = match due(&owner, limit, provider_ready && !risk_waiting).await {
             Ok(candidates) => candidates,
             Err(err) => {
                 tracing::error!(error = %err, "attributes due failed");
                 continue;
             }
         };
-        let mut active: HashSet<String> = HashSet::new();
         for candidate in candidates {
             {
                 let failed = shared.failed.lock().await;
-                if active.contains(&candidate.ip)
-                    || failed.get(&candidate.ip).is_some_and(|until| now < *until)
-                {
+                if failed.get(&candidate.ip).is_some_and(|until| now < *until) {
                     continue;
                 }
             }
             let Ok(permit) = shared.semaphore.clone().try_acquire_owned() else {
                 break;
             };
-            active.insert(candidate.ip.clone());
+            // Claim the IP across scheduling cycles: a task that is still in
+            // flight keeps its target eligible in the database until it saves.
+            if !shared.inflight.claim(&candidate.ip) {
+                drop(permit);
+                continue;
+            }
             let state = shared.clone();
             tokio::spawn(async move {
+                let _inflight = InflightGuard {
+                    shared: state.clone(),
+                    ip: candidate.ip.clone(),
+                };
                 if !current(&state.enricher.client, &candidate.ip)
                     .await
                     .unwrap_or(false)
@@ -883,7 +1137,38 @@ struct Shared {
     enricher: Enricher,
     saver: Mutex<tokio_postgres::Client>,
     failed: Mutex<HashMap<String, Instant>>,
+    inflight: Inflight,
     semaphore: Arc<Semaphore>,
+}
+
+/// Targets currently being processed, shared across scheduling cycles.
+#[derive(Default)]
+struct Inflight {
+    ips: std::sync::Mutex<HashSet<String>>,
+}
+
+impl Inflight {
+    fn claim(&self, ip: &str) -> bool {
+        let mut ips = self.ips.lock().unwrap_or_else(|err| err.into_inner());
+        ips.insert(ip.to_string())
+    }
+
+    fn release(&self, ip: &str) {
+        let mut ips = self.ips.lock().unwrap_or_else(|err| err.into_inner());
+        ips.remove(ip);
+    }
+}
+
+/// Releases the cross-cycle claim even when a task returns early or panics.
+struct InflightGuard {
+    shared: Arc<Shared>,
+    ip: String,
+}
+
+impl Drop for InflightGuard {
+    fn drop(&mut self) {
+        self.shared.inflight.release(&self.ip);
+    }
 }
 
 #[cfg(test)]
@@ -919,7 +1204,7 @@ mod tests {
     #[test]
     fn failed_risk_attempt_is_recorded_without_losing_placeholder() {
         let candidate = candidate();
-        let mut lookup = lookup(true, "upstream-refused");
+        let mut lookup = lookup(true, "incomplete-data");
         assert!(risk_failed(&candidate, &lookup));
         assert!(!risk_deferred(&candidate, &lookup));
         let value = merge(&candidate, &mut lookup, Utc::now());
@@ -927,7 +1212,7 @@ mod tests {
         assert_eq!(value["error"], "IP 风险属性待查询");
         assert_eq!(value["country"], "US");
         assert_eq!(value["riskQueryStatus"], "error");
-        assert_eq!(value["riskQueryError"], "upstream-refused");
+        assert_eq!(value["riskQueryError"], "incomplete-data");
         assert!(value.get("riskQueryAttemptAt").is_some());
     }
 
@@ -966,5 +1251,156 @@ mod tests {
         let value = merge(&candidate, &mut lookup, Utc::now());
         assert_eq!(value["status"], "success");
         assert_eq!(value["queryMode"], "carrier");
+    }
+
+    fn policy() -> CarrierPolicy {
+        CarrierPolicy {
+            exit_fail_cooldown: Duration::from_secs(1800),
+            exit_quota_cooldown: Duration::from_secs(21600),
+            exit_block_cooldown: Duration::from_secs(1800),
+            allow_direct: false,
+        }
+    }
+
+    #[test]
+    fn risk_error_scope_separates_carrier_target_and_provider() {
+        for code in [
+            "TIMEOUT",
+            "TLS_ERROR",
+            "DNS_ERROR",
+            "CONNECTION_RESET",
+            "NETWORK_ERROR",
+            "upstream-quota",
+            "http-403",
+            "http-429",
+            "upstream-refused",
+            "signature-failed",
+            "invalid-json",
+        ] {
+            assert_eq!(risk_error_scope(code), ErrorScope::Carrier, "{code}");
+        }
+        for code in [
+            "incomplete-data",
+            "ip-mismatch",
+            "invalid-percentage",
+            "request-failed",
+            "unsupported-ipv6",
+        ] {
+            assert_eq!(risk_error_scope(code), ErrorScope::Target, "{code}");
+        }
+        for code in ["http-500", "http-502", "http-404", "other"] {
+            assert_eq!(risk_error_scope(code), ErrorScope::Provider, "{code}");
+        }
+        for code in [
+            "http-403",
+            "http-429",
+            "upstream-refused",
+            "signature-failed",
+            "invalid-json",
+        ] {
+            assert!(is_block_code(code), "{code}");
+        }
+        for code in ["NETWORK_ERROR", "upstream-quota"] {
+            assert!(!is_block_code(code), "{code}");
+        }
+    }
+
+    #[test]
+    fn carrier_cooldown_uses_error_scope_and_retry_after() {
+        let policy = policy();
+        assert_eq!(
+            carrier_cooldown(&policy, "upstream-quota", None),
+            Duration::from_secs(21600)
+        );
+        assert_eq!(
+            carrier_cooldown(&policy, "http-403", None),
+            Duration::from_secs(1800)
+        );
+        assert_eq!(
+            carrier_cooldown(&policy, "http-429", Some(Duration::from_secs(120))),
+            Duration::from_secs(120)
+        );
+        assert_eq!(
+            carrier_cooldown(&policy, "http-429", None),
+            Duration::from_secs(1800)
+        );
+        // Retry-After is a lower bound even when it exceeds the quota cooldown.
+        assert_eq!(
+            carrier_cooldown(&policy, "http-429", Some(Duration::from_secs(12 * 3600))),
+            Duration::from_secs(12 * 3600)
+        );
+        assert_eq!(
+            carrier_cooldown(&policy, "NETWORK_ERROR", None),
+            Duration::from_secs(1800)
+        );
+    }
+
+    #[test]
+    fn retry_deadline_handles_untrusted_large_waits() {
+        let now = Utc::now();
+        assert_eq!(
+            retry_deadline(now, Duration::from_secs(60)),
+            now + chrono::Duration::seconds(60)
+        );
+        assert_eq!(
+            retry_deadline(now, Duration::from_secs(u64::MAX)),
+            DateTime::<Utc>::MAX_UTC
+        );
+        assert!(retry_deadline(now, Duration::from_secs(10_000_000_000)) > now);
+    }
+
+    fn codes(items: &[&str]) -> Vec<String> {
+        items.iter().map(|code| code.to_string()).collect()
+    }
+
+    #[test]
+    fn only_all_blocking_carriers_escalate_to_provider_failure() {
+        assert!(all_carriers_blocked(&codes(&[
+            "http-403", "http-403", "http-403"
+        ])));
+        assert!(all_carriers_blocked(&codes(&["http-403", "http-429"])));
+        for mixed in [
+            &["http-403", "NETWORK_ERROR", "NETWORK_ERROR"][..],
+            &["NETWORK_ERROR", "http-403", "NETWORK_ERROR"][..],
+            &["http-403", "NETWORK_ERROR", "upstream-quota"][..],
+            &["http-403", "carrier-failed"][..],
+            &["NETWORK_ERROR", "NETWORK_ERROR", "NETWORK_ERROR"][..],
+            &["upstream-quota", "upstream-quota"][..],
+        ] {
+            assert!(!all_carriers_blocked(&codes(mixed)), "{mixed:?}");
+        }
+        assert!(!all_carriers_blocked(&codes(&[])));
+    }
+
+    #[test]
+    fn carrier_selection_dedupes_by_exit_ip_and_tracks_exit_state() {
+        let sql = carrier_sql();
+        assert!(sql.contains("DISTINCT ON (e.ip)"));
+        assert!(sql.contains("node_explorer_ippure_carriers"));
+        assert!(sql.contains("s.next_at IS NULL OR s.next_at<=now()"));
+        assert!(sql.contains("e.ip<>$2"));
+        assert!(sql.contains("ORDER BY e.ip,random()"));
+        assert!(sql.contains("ORDER BY c.last_used_at ASC,random()"));
+    }
+
+    #[test]
+    fn carrier_unavailable_does_not_consume_target_retry() {
+        let candidate = candidate();
+        let mut lookup = lookup(false, "no-carrier");
+        assert!(risk_deferred(&candidate, &lookup));
+        assert!(!risk_failed(&candidate, &lookup));
+        let value = merge(&candidate, &mut lookup, Utc::now());
+        assert!(value.get("riskQueryAttemptAt").is_none());
+        assert!(value.get("riskQueryStatus").is_none());
+    }
+
+    #[test]
+    fn inflight_claim_blocks_duplicate_dispatch_until_released() {
+        let inflight = Inflight::default();
+        assert!(inflight.claim("198.51.100.10"));
+        assert!(!inflight.claim("198.51.100.10"));
+        assert!(inflight.claim("198.51.100.11"));
+        inflight.release("198.51.100.10");
+        assert!(inflight.claim("198.51.100.10"));
     }
 }

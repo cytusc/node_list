@@ -606,7 +606,7 @@ pub async fn load_services(pool: &Arc<PgPool>) -> Result<Value, String> {
     }))
 }
 
-const SCHEMA_VERSION: i32 = 2_026_122_502;
+const SCHEMA_VERSION: i32 = 2_026_122_503;
 
 /// Serialize schema bootstrap across the five service processes. Without the
 /// transaction-scoped advisory lock a fresh PostgreSQL accepts concurrent

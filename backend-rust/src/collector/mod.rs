@@ -15,6 +15,10 @@ use tokio::sync::Mutex;
 pub struct Error {
     pub status: Option<u16>,
     pub code: String,
+    /// Underlying transport or upstream detail for diagnostics only.
+    pub detail: String,
+    /// Retry-After advertised by the upstream (429/503), when present.
+    pub retry_after: Option<Duration>,
 }
 
 impl Error {
@@ -22,12 +26,32 @@ impl Error {
         Error {
             status: None,
             code: code.into(),
+            detail: String::new(),
+            retry_after: None,
         }
     }
     fn http(status: u16) -> Self {
         Error {
             status: Some(status),
             code: format!("http-{status}"),
+            detail: String::new(),
+            retry_after: None,
+        }
+    }
+    fn transport(err: &reqwest::Error) -> Self {
+        let mut detail = err.to_string();
+        if let Some(source) = std::error::Error::source(err) {
+            let source = source.to_string();
+            if !detail.contains(&source) {
+                detail.push_str(": ");
+                detail.push_str(&source);
+            }
+        }
+        Error {
+            status: None,
+            code: classify_transport(err),
+            detail: detail.chars().take(300).collect(),
+            retry_after: None,
         }
     }
 }
@@ -127,10 +151,7 @@ impl IppureClient {
                     format!("{now}-{}", hex::encode(mac.finalize().into_bytes())),
                 );
             }
-            let response = request
-                .send()
-                .await
-                .map_err(|err| Error::new(&classify_transport(&err)))?;
+            let response = request.send().await.map_err(|err| Error::transport(&err))?;
             if let Some(issued) = response
                 .headers()
                 .get("x-k")
@@ -150,19 +171,36 @@ impl IppureClient {
             }
             let status = response.status().as_u16();
             if !(200..300).contains(&status) {
-                return Err(Error::http(status));
+                let mut error = Error::http(status);
+                error.retry_after = retry_after(response.headers());
+                if let Ok(body) = response.text().await {
+                    error.detail = body.trim().chars().take(200).collect();
+                }
+                return Err(error);
             }
-            let payload: Value = response
-                .json()
-                .await
-                .map_err(|_| Error::new("invalid-json"))?;
+            let payload: Value = match response.json().await {
+                Ok(payload) => payload,
+                Err(err) => {
+                    let mut error = Error::new("invalid-json");
+                    error.detail = err.to_string().chars().take(200).collect();
+                    return Err(error);
+                }
+            };
             let ok = payload.get("ok").and_then(Value::as_bool).unwrap_or(false);
             let data = payload.get("data").cloned().unwrap_or(Value::Null);
             if ok && data.is_null() && path.starts_with("/api/info/asn/botclass/") {
                 return Ok(Value::Object(Map::new()));
             }
             if !ok || data.is_null() {
-                return Err(Error::new(payload_failure(&payload)));
+                let mut error = Error::new(payload_failure(&payload));
+                error.detail = payload
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .chars()
+                    .take(200)
+                    .collect();
+                return Err(error);
             }
             return Ok(data);
         }
@@ -174,20 +212,8 @@ impl IppureClient {
         if ip.is_ipv6() {
             return Err(Error::new("unsupported-ipv6"));
         }
-        let basic = self
-            .get(&format!("/api/info/ip-basic/{target}"))
-            .await
-            .map_err(|err| Error {
-                status: err.status,
-                code: err.code,
-            })?;
-        let risk = self
-            .get(&format!("/api/info/ip-risk/{target}"))
-            .await
-            .map_err(|err| Error {
-                status: err.status,
-                code: err.code,
-            })?;
+        let basic = self.get(&format!("/api/info/ip-basic/{target}")).await?;
+        let risk = self.get(&format!("/api/info/ip-risk/{target}")).await?;
         let asn_number = basic
             .pointer("/asn/number")
             .and_then(Value::as_f64)
@@ -218,6 +244,18 @@ impl IppureClient {
         }
         Ok(result)
     }
+}
+
+fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let raw = headers.get("retry-after")?.to_str().ok()?.trim();
+    if let Ok(seconds) = raw.parse::<u64>() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let at = chrono::DateTime::parse_from_rfc2822(raw)
+        .ok()?
+        .with_timezone(&chrono::Utc);
+    let wait = at.signed_duration_since(chrono::Utc::now());
+    Some(wait.to_std().unwrap_or(Duration::ZERO))
 }
 
 fn classify_transport(err: &reqwest::Error) -> String {
@@ -410,5 +448,24 @@ mod tests {
         assert_eq!(payload_failure(&quota), "upstream-quota");
         let refused = json!({"ok": false});
         assert_eq!(payload_failure(&refused), "upstream-refused");
+    }
+
+    #[test]
+    fn parses_retry_after_seconds_and_http_date() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("retry-after", "120".parse().unwrap());
+        assert_eq!(retry_after(&headers), Some(Duration::from_secs(120)));
+        let future = (chrono::Utc::now() + chrono::Duration::hours(2)).to_rfc2822();
+        headers.insert("retry-after", future.parse().unwrap());
+        let wait = retry_after(&headers).expect("http-date");
+        assert!(wait > Duration::from_secs(3600), "{wait:?}");
+        assert!(wait <= Duration::from_secs(7300), "{wait:?}");
+        headers.insert(
+            "retry-after",
+            "Wed, 21 Oct 2015 07:28:00 GMT".parse().unwrap(),
+        );
+        assert_eq!(retry_after(&headers), Some(Duration::ZERO));
+        headers.insert("retry-after", "not-a-date".parse().unwrap());
+        assert_eq!(retry_after(&headers), None);
     }
 }
