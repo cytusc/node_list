@@ -11,6 +11,8 @@ use serde_json::{Map, Value, json};
 use sha2::Sha256;
 use tokio::sync::Mutex;
 
+pub mod ipfinal;
+
 #[derive(Clone, Debug)]
 pub struct Error {
     pub status: Option<u16>,

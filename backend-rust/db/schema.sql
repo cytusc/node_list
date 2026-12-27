@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS node_explorer_ippure_carriers (
   last_error text NOT NULL DEFAULT '',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- Per-carrier-exit pacing and cooldown for IPFinal, mirroring IPPure so both
+-- risk sources keep independent carrier state.
+CREATE TABLE IF NOT EXISTS node_explorer_ipfinal_carriers (
+  ip text PRIMARY KEY,
+  last_used_at timestamptz,
+  next_at timestamptz,
+  failures integer NOT NULL DEFAULT 0,
+  last_error text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS node_explorer_service_status (
   service text PRIMARY KEY, updated_at timestamptz NOT NULL,
   payload jsonb NOT NULL DEFAULT '{}'

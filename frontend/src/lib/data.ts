@@ -21,6 +21,26 @@ export type IPClassification = {
     companyType?: string;
   }[];
 };
+export type IPFinalFactor = {
+  key: string;
+  hit: number;
+  total: number;
+};
+export type IPFinalDetail = {
+  purity?: number;
+  level?: string;
+  band?: string;
+  ipType?: string;
+  isNative?: boolean | null;
+  humanRatio?: number | null;
+  usageType?: string;
+  companyType?: string;
+  factors?: IPFinalFactor[];
+  blacklists?: string[];
+  updatedAt?: string;
+  checkedAt?: string;
+  queryMode?: string;
+};
 export type IPPureResult = {
   classification?: IPClassification;
   status: "success" | "error" | "unsupported";
@@ -42,6 +62,11 @@ export type IPPureResult = {
   attributes?: string[];
   score?: number;
   label?: string;
+  queryMode?: string;
+  riskProvider?: "ippure" | "ipfinal";
+  ipfinal?: IPFinalDetail;
+  ipfinalQueryStatus?: "success" | "error";
+  ipfinalQueryError?: string;
 };
 export type NodeRecord = {
   identity?: string;

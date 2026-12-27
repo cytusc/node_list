@@ -465,7 +465,12 @@ pub fn score(ip: &str, evidence: &[Evidence], now: chrono::DateTime<chrono::Utc>
         state: "unknown".into(),
         ..Default::default()
     };
-    let mut providers: Vec<String> = vec!["ippure".into(), "ipinfo".into(), "ip-api".into()];
+    let mut providers: Vec<String> = vec![
+        "ippure".into(),
+        "ipfinal".into(),
+        "ipinfo".into(),
+        "ip-api".into(),
+    ];
     for optional in ["ipregistry", "abuseipdb", "ipapi", "ip2location"] {
         if evidence.iter().any(|e| e.provider == optional) {
             providers.push(optional.into());
@@ -667,6 +672,16 @@ pub fn ippure_evidence(ip: &str, attributes: &[String], checked_at: &str) -> Evi
         e.classify_usage();
         return e;
     }
+    e
+}
+
+/// IPFinal supplies the same attribute vocabulary as IPPure; unlike the legacy
+/// IPPure evidence it is marked as a successful classification source so it
+/// takes part in the type table and voting.
+pub fn ipfinal_evidence(ip: &str, attributes: &[String], checked_at: &str) -> Evidence {
+    let mut e = ippure_evidence(ip, attributes, checked_at);
+    e.provider = "ipfinal".into();
+    e.query_status = "success".into();
     e
 }
 

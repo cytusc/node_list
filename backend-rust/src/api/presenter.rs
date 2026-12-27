@@ -104,6 +104,11 @@ pub const IPPURE_FIELDS: &[Field] = &[
     f!("organizationAttempts", true, Num),
     f!("organizationCheckedAt", true, Str),
     f!("githubReachable", true, Bool),
+    f!("riskProvider", true, Str),
+    f!("ipfinal", true, Object),
+    f!("ipfinalQueryStatus", true, Str),
+    f!("ipfinalQueryError", true, Str),
+    f!("ipfinalQueryAttemptAt", true, Str),
 ];
 
 pub const CONNECTIVITY_FIELDS: &[Field] = &[
@@ -516,5 +521,39 @@ mod tests {
         assert_eq!(out["attributes"], json!(["美国", "住宅IP"]));
         // `attempts` is non-omitempty but absent: the shaped encoder drops it.
         assert!(out.get("attempts").is_none());
+    }
+
+    #[test]
+    fn ipfinal_fields_pass_through_ip_pure_projection() {
+        let value = json!({
+            "ip": "1.2.3.4",
+            "status": "success",
+            "score": 47,
+            "label": "轻度风险",
+            "riskProvider": "ippure",
+            "ipfinal": {
+                "purity": 53,
+                "level": "低风险",
+                "ipType": "residential",
+                "isNative": true,
+                "humanRatio": 86.37,
+                "factors": [{"key": "proxy", "hit": 1, "total": 5}],
+                "blacklists": ["Spamhaus DROP"],
+                "queryMode": "carrier"
+            },
+            "ipfinalQueryStatus": "success",
+            "ipfinalQueryAttemptAt": "2026-12-27T03:00:00Z"
+        });
+        let out = convert(Kind::IpPure, &value);
+        assert_eq!(out["riskProvider"], "ippure");
+        assert_eq!(out["ipfinal"]["purity"], 53);
+        assert_eq!(out["ipfinal"]["factors"][0]["key"], "proxy");
+        assert_eq!(out["ipfinal"]["blacklists"], json!(["Spamhaus DROP"]));
+        assert_eq!(out["ipfinalQueryStatus"], "success");
+        assert!(out.get("ipfinalQueryError").is_none());
+
+        let without = convert(Kind::IpPure, &json!({"ip": "1.2.3.4", "status": "success"}));
+        assert!(without.get("ipfinal").is_none());
+        assert!(without.get("riskProvider").is_none());
     }
 }

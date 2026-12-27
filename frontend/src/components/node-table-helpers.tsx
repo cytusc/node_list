@@ -24,12 +24,13 @@ export const ippureMetrics: {
   { key: "asnOrganization", label: "ASN 组织", column: "asnOrganization" },
   { key: "source", label: "IP 来源", column: "ipSource" },
   { key: "attributes", label: "IP 属性", column: "ipAttributes" },
-  { key: "score", label: "IPPure 系数", column: "ippure" },
+  { key: "score", label: "IP 系数", column: "ippure" },
   { key: "ratio", label: "人机流量比", column: "trafficRatio" },
 ];
 
 export const ipTypeProviders: Record<string, string> = {
   ippure: "IPPure",
+  ipfinal: "IPFinal",
   ipinfo: "IPinfo",
   "ip-api": "IP-API",
   ipregistry: "IPregistry",
@@ -37,6 +38,10 @@ export const ipTypeProviders: Record<string, string> = {
   ipapi: "ipapi.is",
   ip2location: "IP2Location",
 };
+
+export function riskProviderLabel(result?: IPPureResult) {
+  return result?.riskProvider === "ipfinal" ? "IPFinal" : "IPPure";
+}
 
 export function trafficRatioMessage(status?: IPPureResult["trafficRatioStatus"]) {
   if (status === "query-failed") return "查询失败，稍后重试";
@@ -92,6 +97,119 @@ export function IPTypeDetails({ result }: { result?: IPPureResult }) {
   );
 }
 
+const ipFinalFactorLabels: Record<string, string> = {
+  proxy: "代理",
+  vpn: "VPN",
+  tor: "Tor",
+  server: "服务器",
+  abuse: "滥用",
+  bot: "机器人",
+  residentialProxy: "住宅代理",
+  relay: "中继",
+  attacker: "攻击源",
+  crawler: "爬虫",
+  spam: "垃圾邮件",
+  bogon: "未分配地址",
+};
+
+const ipFinalTypeLabels: Record<string, string> = {
+  residential: "住宅",
+  hosting: "机房",
+  business: "商业",
+  mobile: "移动",
+  education: "教育",
+  government: "政府",
+  banking: "银行",
+  organization: "组织",
+  military: "军事",
+  library: "图书馆",
+  cdn: "CDN",
+  spider: "搜索引擎",
+  reserved: "保留",
+};
+
+function queryModeLabel(mode?: string) {
+  if (mode === "carrier") return "经可用节点转发";
+  if (mode === "direct") return "服务器直连";
+  return "—";
+}
+
+export function IPFinalSection({ result }: { result?: IPPureResult }) {
+  const detail = result?.ipfinal;
+  if (!detail) {
+    if (result?.ipfinalQueryStatus !== "error") return null;
+    return (
+      <>
+        <h3>IPFinal 检测</h3>
+        <p className="detail-note">
+          IPFinal 查询失败：{result.ipfinalQueryError || "未知错误"}
+        </p>
+      </>
+    );
+  }
+  const factors = detail.factors?.length
+    ? detail.factors
+        .map(
+          (factor) =>
+            `${ipFinalFactorLabels[factor.key] || factor.key} ${factor.hit}/${factor.total}`,
+        )
+        .join(" · ")
+    : "无命中";
+  const blacklists = detail.blacklists?.length
+    ? detail.blacklists.join(" · ")
+    : "无";
+  const ipType = detail.ipType
+    ? `${ipFinalTypeLabels[detail.ipType] || detail.ipType}（${detail.ipType}）`
+    : "—";
+  const isNative =
+    detail.isNative == null
+      ? "—"
+      : detail.isNative
+        ? "是（注册地与使用地一致）"
+        : "否";
+  return (
+    <>
+      <h3>IPFinal 检测</h3>
+      <dl>
+        {[
+          [
+            "IPFinal 纯净度",
+            detail.purity == null
+              ? "—"
+              : `${detail.purity} 分${detail.level ? `（${detail.level}）` : ""}`,
+          ],
+          ["IP 类型", ipType],
+          ["原生 IP", isNative],
+          [
+            "真人流量占比",
+            detail.humanRatio == null ? "—" : `${detail.humanRatio}%`,
+          ],
+          ["使用类型", detail.usageType || "—"],
+          ["公司类型", detail.companyType || "—"],
+          ["风险因子命中", factors],
+          ["黑名单命中", blacklists],
+          [
+            "IPFinal 更新时间",
+            detail.updatedAt ? timeLabel(detail.updatedAt) : "—",
+          ],
+          ["检测时间", detail.checkedAt ? timeLabel(detail.checkedAt) : "—"],
+          ["查询方式", queryModeLabel(detail.queryMode)],
+        ].map(([label, value]) => (
+          <div className="detail-field" key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="detail-note">
+        IPFinal 纯净度 0–100 越高越纯净（与上方 IP
+        系数方向相反，已按 100 − 纯净度 折算为共享 IP
+        系数）；风险因子与黑名单仅列出命中的条目。
+      </p>
+    </>
+  );
+}
+
 export function IPPureMetric({
   result,
   metric,
@@ -144,21 +262,23 @@ export function IPPureMetric({
         {result.attributes?.join(" · ") || "—"}
       </span>
     );
-  if (metric === "score")
+  if (metric === "score") {
+    const provider = riskProviderLabel(result);
     return (
       <div className="ippure-metric">
-        <span>
+        <span title={`${provider} 系数（越低越纯净）`}>
           {result.score}% {result.label}
         </span>
         <div
           className="ippure-list-scale"
           role="img"
-          aria-label={`IPPure 系数 ${result.score}% ${result.label}，越低越纯净`}
+          aria-label={`${provider} 系数 ${result.score}% ${result.label}，越低越纯净`}
         >
           <span style={{ left: `${result.score}%` }} />
         </div>
       </div>
     );
+  }
   if (result.humanPercent == null || result.botPercent == null)
     return (
       <span className="text-muted-foreground">

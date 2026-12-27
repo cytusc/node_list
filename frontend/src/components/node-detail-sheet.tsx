@@ -13,7 +13,9 @@ import {
   Flag,
   Features,
   Speed,
+  IPFinalSection,
   IPTypeDetails,
+  riskProviderLabel,
   trafficRatioMessage,
 } from "@/components/node-table-helpers";
 import {
@@ -165,7 +167,16 @@ export function NodeDetailSheet({
                   </div>
                 ))}
               </dl>
-              <h3>IPPure 检测</h3>
+              <h3>IP 属性检测</h3>
+              {selected.ippure && (
+                <p className="detail-note">
+                  主字段来源：{riskProviderLabel(selected.ippure)}
+                  {selected.ippure.status === "success"
+                    ? `（${selected.ippure.queryMode === "direct" ? "服务器直连" : "经可用节点转发"}）`
+                    : ""}
+                  ；同时查询 IPPure 与 IPFinal 两个来源。
+                </p>
+              )}
               {selected.ippure?.ip && (
                 <dl>
                   <div className="detail-field">
@@ -206,8 +217,8 @@ export function NodeDetailSheet({
                       ["IP 来源", selected.ippure.source],
                       ["IP 属性", selected.ippure.attributes?.join(" · ")],
                       [
-                        "IPPure 系数",
-                        `${selected.ippure.score}% ${selected.ippure.label}`,
+                        "IP 系数",
+                        `${selected.ippure.score}% ${selected.ippure.label}（${riskProviderLabel(selected.ippure)}）`,
                       ],
                       ["检测时间", timeLabel(selected.ippure.checkedAt)],
                     ].map(([label, value]) => (
@@ -219,7 +230,7 @@ export function NodeDetailSheet({
                   </dl>
                   <div
                     className="ippure-scale"
-                    aria-label={`IPPure 系数 ${selected.ippure.score}%`}
+                    aria-label={`${riskProviderLabel(selected.ippure)} 系数 ${selected.ippure.score}%`}
                   >
                     <div className="ippure-track">
                       <span style={{ left: `${selected.ippure.score}%` }} />
@@ -233,9 +244,13 @@ export function NodeDetailSheet({
                     </div>
                   </div>
                   <p className="detail-note">
-                    系数越低越纯净；人机流量比为 IPPure 提供的 ASN
-                    流量统计。按该节点访问出口查询服务得到的 IP 查询，IPPure
-                    请求可经其他可用节点转发。
+                    系数越低越纯净；上方 ASN、IP 来源、IP
+                    属性与系数来自主字段来源
+                    {selected.ippure.riskProvider === "ipfinal"
+                      ? "（IPPure 未成功时由 IPFinal 回填）"
+                      : "（IPPure；IPFinal 结果见下方独立检测）"}
+                    。人机流量比为对应来源的 ASN 流量统计或真人流量占比。按该节点访问出口查询服务得到的
+                    IP 查询，风险请求可经其他可用节点转发。
                   </p>
                 </>
               ) : (
@@ -248,6 +263,7 @@ export function NodeDetailSheet({
                 </p>
               )}
               <IPTypeDetails result={selected.ippure} />
+              <IPFinalSection result={selected.ippure} />
               <h3>服务解锁</h3>
               {(selected.mediaCheck ?? mediaCheck) ? (
                 selected.media?.length ? (
