@@ -712,12 +712,27 @@ select option {
   margin-right: 8px;
   font-variant-numeric: tabular-nums;
 }
-.node-sheet {
-  padding: 0;
+.node-dialog {
+  display: flex;
+  flex-direction: column;
   gap: 0;
+  padding: 0;
+  max-width: min(780px, calc(100vw - 2rem));
+  max-height: min(88vh, 920px);
+  overflow: hidden;
 }
-.node-sheet > div:first-child {
-  padding: 30px 26px 22px;
+.node-dialog-header {
+  padding: 26px 54px 18px 26px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  text-align: left;
+}
+.node-dialog .detail-overview {
+  border-top: 0;
+  padding-top: 16px;
+}
+.node-dialog .detail-content {
+  min-height: 0;
 }
 .detail-region {
   display: flex;
@@ -777,6 +792,52 @@ select option {
 .detail-note svg {
   flex-shrink: 0;
   margin-top: 2px;
+}
+.ip-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0 10px;
+}
+.ip-section-head h3 {
+  margin: 0;
+}
+.ip-view-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--muted);
+}
+.ip-view-tabs button {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.ip-view-tabs button[aria-selected="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+.ip-view-tabs button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.detail-button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
 }
 .error-banner {
   border: 1px solid #e9caa4;
@@ -1016,9 +1077,22 @@ select option {
   .page-size {
     display: none;
   }
-  .node-sheet {
-    width: 100%;
-    max-width: 100%;
+  .node-dialog {
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+  }
+  .node-dialog-header {
+    padding: 20px 48px 16px 20px;
+  }
+  .node-dialog .detail-content {
+    padding: 0 20px 24px;
+  }
+  .mobile-node-top > span.mobile-detail-link {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 500;
   }
 }
 @media (prefers-reduced-motion: reduce) {

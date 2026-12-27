@@ -182,7 +182,7 @@ test("shows stored IPPure fields in desktop details and mobile cards", async ({
     "ASN 组织",
     "IP 来源",
     "IP 属性",
-    "IPPure 系数",
+    "IP 系数",
     "人机流量比",
   ])
     await expect(page.getByRole("columnheader", { name: label })).toHaveCount(

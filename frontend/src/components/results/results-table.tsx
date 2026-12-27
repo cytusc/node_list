@@ -2,7 +2,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
@@ -68,6 +67,7 @@ export const columnLabels: Record<string, string> = {
   speed: "下载速度",
   time: "时间",
   copy: "复制",
+  detail: "详情",
   ...Object.fromEntries(
     ippureMetrics.map(({ column, label }) => [column, label]),
   ),
@@ -85,6 +85,7 @@ export const columnWidths: Record<string, number> = {
   speed: 100,
   time: 150,
   copy: 48,
+  detail: 72,
 };
 
 type Props = {
@@ -243,6 +244,25 @@ export function ResultsTable({
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => <CopyNodeButton node={row.original} />,
+      },
+      {
+        id: "detail",
+        header: "详情",
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Button
+            variant="outline"
+            size="sm"
+            className="detail-button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect(row.original);
+            }}
+          >
+            详情
+          </Button>
+        ),
       },
     ],
     [maxSpeed, results?.speedTest, results?.mediaCheck, onSelect],
@@ -416,7 +436,7 @@ export function ResultsTable({
                 <div className="mobile-node-top">
                   <Flag code={row.original.country} />
                   <span>{plainName(row.original)}</span>
-                  <ArrowUpRight className="ml-auto size-4 text-muted-foreground" />
+                  <span className="mobile-detail-link">详情</span>
                 </div>
                 <span className="mobile-address">
                   {row.original.server}:{row.original.port}

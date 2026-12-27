@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { NodeDetailSheet } from "@/components/node-detail-sheet";
+import { NodeDetailDialog } from "@/components/node-detail-dialog";
 import { copyText } from "@/lib/clipboard";
 import type { NodeRecord } from "@/lib/data";
 
@@ -32,7 +32,7 @@ export function NodeDetail({
     }
   }, []);
   return (
-    <NodeDetailSheet
+    <NodeDetailDialog
       selected={selected}
       onClose={onClose}
       maxSpeed={maxSpeed}

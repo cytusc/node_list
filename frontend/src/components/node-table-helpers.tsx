@@ -137,14 +137,18 @@ function queryModeLabel(mode?: string) {
 export function IPFinalSection({ result }: { result?: IPPureResult }) {
   const detail = result?.ipfinal;
   if (!detail) {
-    if (result?.ipfinalQueryStatus !== "error") return null;
-    return (
-      <>
-        <h3>IPFinal 检测</h3>
+    if (!result) {
+      return <p className="detail-note">暂无 IP 属性数据。</p>;
+    }
+    if (result.ipfinalQueryStatus === "error") {
+      return (
         <p className="detail-note">
           IPFinal 查询失败：{result.ipfinalQueryError || "未知错误"}
         </p>
-      </>
+      );
+    }
+    return (
+      <p className="detail-note">暂无 IPFinal 数据（尚未查询或待补采）。</p>
     );
   }
   const factors = detail.factors?.length
@@ -169,7 +173,11 @@ export function IPFinalSection({ result }: { result?: IPPureResult }) {
         : "否";
   return (
     <>
-      <h3>IPFinal 检测</h3>
+      {result?.riskProvider === "ipfinal" && (
+        <p className="detail-note">
+          主字段来源：IPFinal（IPPure 未成功，由 IPFinal 回填）。
+        </p>
+      )}
       <dl>
         {[
           [
@@ -202,9 +210,9 @@ export function IPFinalSection({ result }: { result?: IPPureResult }) {
         ))}
       </dl>
       <p className="detail-note">
-        IPFinal 纯净度 0–100 越高越纯净（与上方 IP
-        系数方向相反，已按 100 − 纯净度 折算为共享 IP
-        系数）；风险因子与黑名单仅列出命中的条目。
+        IPFinal 纯净度 0–100 越高越纯净（与共享 IP
+        系数方向相反，已按 100 −
+        纯净度折算为共享 IP 系数）；风险因子与黑名单仅列出命中的条目。
       </p>
     </>
   );
