@@ -85,7 +85,8 @@ test("opens the detail modal from the row detail button and switches between IPP
   await expect(ippureTab).toHaveAttribute("aria-selected", "false");
   await expect(dialog).toContainText("IPFinal 纯净度");
   await expect(dialog).toContainText("住宅（residential）");
-  await expect(dialog).toContainText("滥用 1/5 · 代理 1/5");
+  await expect(dialog).toContainText("滥用 1/5");
+  await expect(dialog).toContainText("代理 1/5");
   await expect(dialog).toContainText("ipdata");
   await expect(dialog).not.toContainText("YUUSEI LTD");
 

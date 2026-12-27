@@ -1,4 +1,4 @@
-import { Globe2 } from "lucide-react";
+import { Globe2, Info } from "lucide-react";
 import { flagUrl } from "@/lib/flags";
 import {
   countryName,
@@ -49,6 +49,22 @@ export function trafficRatioMessage(status?: IPPureResult["trafficRatioStatus"])
   return "统计数据不足";
 }
 
+export function DetailFact({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string;
+}) {
+  if (!value) return null;
+  return (
+    <div className="detail-fact">
+      <span className="detail-fact-label">{label}</span>
+      <strong className="detail-fact-value">{value}</strong>
+    </div>
+  );
+}
+
 export function IPTypeDetails({ result }: { result?: IPPureResult }) {
   const classification = result?.classification;
   if (!classification) return null;
@@ -57,34 +73,34 @@ export function IPTypeDetails({ result }: { result?: IPPureResult }) {
     ...classification.types?.find((type) => type.provider === provider),
   }));
   return (
-    <section aria-label="IP 类型数据来源">
-      <h3>IP 类型属性</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-muted-foreground">
+    <section
+      aria-label="IP 类型数据来源"
+      className="detail-card detail-card-wide"
+    >
+      <div className="detail-card-head">
+        <h3>IP 类型属性</h3>
+        <span className="detail-card-hint">多数据库独立判断</span>
+      </div>
+      <div className="ip-type-table-wrap">
+        <table className="ip-type-table">
+          <thead>
             <tr>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                数据库
-              </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                使用类型
-              </th>
-              <th scope="col" className="py-2 font-medium">
-                公司类型
-              </th>
+              <th scope="col">数据库</th>
+              <th scope="col">使用类型</th>
+              <th scope="col">公司类型</th>
             </tr>
           </thead>
           <tbody>
             {types.map((type) => (
-              <tr key={type.provider} className="border-t border-border">
-                <th scope="row" className="py-2 pr-3 font-medium">
+              <tr key={type.provider}>
+                <th scope="row">
                   {ipTypeProviders[type.provider] || type.provider}
                 </th>
-                <td className="py-2 pr-3">
+                <td>
                   {type.usageType ||
                     (type.companyType ? "—" : "未取得有效类型")}
                 </td>
-                <td className="py-2">{type.companyType || "—"}</td>
+                <td>{type.companyType || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -142,26 +158,20 @@ export function IPFinalSection({ result }: { result?: IPPureResult }) {
     }
     if (result.ipfinalQueryStatus === "error") {
       return (
-        <p className="detail-note">
-          IPFinal 查询失败：{result.ipfinalQueryError || "未知错误"}
-        </p>
+        <div className="detail-callout">
+          <Info className="size-3.5" />
+          <span>
+            IPFinal 查询失败：{result.ipfinalQueryError || "未知错误"}
+          </span>
+        </div>
       );
     }
     return (
       <p className="detail-note">暂无 IPFinal 数据（尚未查询或待补采）。</p>
     );
   }
-  const factors = detail.factors?.length
-    ? detail.factors
-        .map(
-          (factor) =>
-            `${ipFinalFactorLabels[factor.key] || factor.key} ${factor.hit}/${factor.total}`,
-        )
-        .join(" · ")
-    : "无命中";
-  const blacklists = detail.blacklists?.length
-    ? detail.blacklists.join(" · ")
-    : "无";
+  const factors = detail.factors || [];
+  const blacklists = detail.blacklists || [];
   const ipType = detail.ipType
     ? `${ipFinalTypeLabels[detail.ipType] || detail.ipType}（${detail.ipType}）`
     : "—";
@@ -172,30 +182,88 @@ export function IPFinalSection({ result }: { result?: IPPureResult }) {
         ? "是（注册地与使用地一致）"
         : "否";
   return (
-    <>
+    <div className="ip-view-body">
       {result?.riskProvider === "ipfinal" && (
-        <p className="detail-note">
-          主字段来源：IPFinal（IPPure 未成功，由 IPFinal 回填）。
-        </p>
+        <div className="detail-callout">
+          <Info className="size-3.5" />
+          <span>主字段来源：IPFinal（IPPure 未成功，由 IPFinal 回填）。</span>
+        </div>
       )}
-      <dl>
-        {[
-          [
-            "IPFinal 纯净度",
+      <div className="ip-hero">
+        <div
+          className="ip-score-card ip-score-purity"
+          aria-label={
             detail.purity == null
-              ? "—"
-              : `${detail.purity} 分${detail.level ? `（${detail.level}）` : ""}`,
-          ],
-          ["IP 类型", ipType],
-          ["原生 IP", isNative],
-          [
-            "真人流量占比",
-            detail.humanRatio == null ? "—" : `${detail.humanRatio}%`,
-          ],
-          ["使用类型", detail.usageType || "—"],
-          ["公司类型", detail.companyType || "—"],
-          ["风险因子命中", factors],
-          ["黑名单命中", blacklists],
+              ? "IPFinal 纯净度"
+              : `IPFinal 纯净度 ${detail.purity} 分`
+          }
+        >
+          <span className="ip-score-label">IPFinal 纯净度</span>
+          <div className="ip-score-value">
+            {detail.purity == null ? "—" : `${detail.purity} 分`}
+            {detail.level && (
+              <span className="ip-score-level">{detail.level}</span>
+            )}
+          </div>
+          {detail.purity != null && (
+            <div className="ip-purity-bar" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.max(0, Math.min(100, detail.purity))}%`,
+                }}
+              />
+            </div>
+          )}
+        </div>
+        <div className="ip-facts-grid">
+          <DetailFact label="IP 类型" value={ipType} />
+          <DetailFact label="原生 IP" value={isNative} />
+          <DetailFact
+            label="真人流量占比"
+            value={detail.humanRatio == null ? "—" : `${detail.humanRatio}%`}
+          />
+          <DetailFact label="使用类型" value={detail.usageType || "—"} />
+          <DetailFact label="公司类型" value={detail.companyType || "—"} />
+        </div>
+      </div>
+      <div className="ip-chip-rows">
+        <div className="ip-chip-row">
+          <span className="ip-chip-title">风险因子命中</span>
+          <div className="ip-chips">
+            {factors.length ? (
+              factors.map((factor) => (
+                <span
+                  key={factor.key}
+                  className={`ip-chip ${
+                    factor.hit > 0 ? "ip-chip-hit" : "ip-chip-muted"
+                  }`}
+                >
+                  {ipFinalFactorLabels[factor.key] || factor.key} {factor.hit}/
+                  {factor.total}
+                </span>
+              ))
+            ) : (
+              <span className="ip-chip ip-chip-muted">无命中</span>
+            )}
+          </div>
+        </div>
+        <div className="ip-chip-row">
+          <span className="ip-chip-title">黑名单命中</span>
+          <div className="ip-chips">
+            {blacklists.length ? (
+              blacklists.map((name) => (
+                <span key={name} className="ip-chip ip-chip-hit">
+                  {name}
+                </span>
+              ))
+            ) : (
+              <span className="ip-chip ip-chip-muted">无</span>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="detail-fields-grid detail-fields-grid-meta">
+        {[
           [
             "IPFinal 更新时间",
             detail.updatedAt ? timeLabel(detail.updatedAt) : "—",
@@ -205,16 +273,21 @@ export function IPFinalSection({ result }: { result?: IPPureResult }) {
         ].map(([label, value]) => (
           <div className="detail-field" key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>
+              <span className="detail-value">{value}</span>
+            </dd>
           </div>
         ))}
-      </dl>
-      <p className="detail-note">
-        IPFinal 纯净度 0–100 越高越纯净（与共享 IP
-        系数方向相反，已按 100 −
-        纯净度折算为共享 IP 系数）；风险因子与黑名单仅列出命中的条目。
+      </div>
+      <p className="detail-callout">
+        <Info className="size-3.5" />
+        <span>
+          IPFinal 纯净度 0–100 越高越纯净（与共享 IP
+          系数方向相反，已按 100 −
+          纯净度折算为共享 IP 系数）；风险因子与黑名单仅列出命中的条目。
+        </span>
       </p>
-    </>
+    </div>
   );
 }
 

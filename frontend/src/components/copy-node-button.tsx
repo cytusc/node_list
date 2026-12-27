@@ -42,8 +42,9 @@ export function CopyNodeButton({
   }
   return (
     <Button
-      variant="outline"
+      variant={showLabel ? "outline" : "ghost"}
       size={showLabel ? "sm" : "icon"}
+      className={showLabel ? "copy-link-button" : "copy-icon-button"}
       disabled={busy || !node.identity || missingLink}
       title={
         missingLink

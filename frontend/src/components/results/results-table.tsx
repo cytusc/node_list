@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Eye,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -252,7 +253,7 @@ export function ResultsTable({
         enableHiding: false,
         cell: ({ row }) => (
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="detail-button"
             onClick={(event) => {
@@ -260,6 +261,7 @@ export function ResultsTable({
               onSelect(row.original);
             }}
           >
+            <Eye className="size-3.5" aria-hidden="true" />
             详情
           </Button>
         ),
