@@ -49,10 +49,9 @@ pub enum StartError {
 
 pub struct Batch {
     pub engine: Engine,
-    pub items: Vec<BatchItem>,
     pub ports: Vec<u16>,
     child: Option<Child>,
-    dir: PathBuf,
+    dir: tempfile::TempDir,
     log_path: PathBuf,
     auth: Option<String>,
 }
@@ -489,10 +488,11 @@ fn binary(engine: Engine) -> String {
 impl Batch {
     /// Starts a batch. `base_port` must be reserved by the caller.
     pub async fn start(
-        items: Vec<BatchItem>,
+        items: impl AsRef<[BatchItem]>,
         base_port: u16,
         engine_hint: Option<Engine>,
     ) -> Result<Batch, StartError> {
+        let items = items.as_ref();
         let engine = engine_hint.unwrap_or_else(|| {
             if items.iter().all(|item| xray_supported(&item.proxy)) {
                 Engine::Xray
@@ -505,27 +505,24 @@ impl Batch {
             .map(|index| base_port.saturating_add(index as u16))
             .collect();
         let auth = format!("{:016x}", rand::random::<u64>());
-        let dir = std::env::temp_dir().join(format!(
-            "node-explorer-kernel-{}-{}-{}",
-            std::process::id(),
-            engine.as_str(),
-            base_port
-        ));
-        std::fs::create_dir_all(&dir).map_err(|err| StartError::Spawn(err.to_string()))?;
-        let config_path = dir.join(if engine == Engine::Xray {
+        let dir = tempfile::Builder::new()
+            .prefix("node-explorer-kernel-")
+            .tempdir()
+            .map_err(|err| StartError::Spawn(err.to_string()))?;
+        let config_path = dir.path().join(if engine == Engine::Xray {
             "config.json"
         } else {
             "config.yaml"
         });
-        let log_path = dir.join("kernel.log");
+        let log_path = dir.path().join("kernel.log");
 
         let config_text = match engine {
             Engine::Xray => {
-                let config = xray_config(&items, &ports, &auth).map_err(StartError::Config)?;
+                let config = xray_config(items, &ports, &auth).map_err(StartError::Config)?;
                 serde_json::to_string_pretty(&config)
                     .map_err(|err| StartError::Config(err.to_string()))?
             }
-            Engine::Mihomo => mihomo_config(&items, &ports).map_err(StartError::Config)?,
+            Engine::Mihomo => mihomo_config(items, &ports).map_err(StartError::Config)?,
         };
         std::fs::write(&config_path, config_text)
             .map_err(|err| StartError::Spawn(err.to_string()))?;
@@ -559,7 +556,11 @@ impl Batch {
                 command.arg("-config").arg(&config_path);
             }
             Engine::Mihomo => {
-                command.arg("-f").arg(&config_path).arg("-d").arg(&dir);
+                command
+                    .arg("-f")
+                    .arg(&config_path)
+                    .arg("-d")
+                    .arg(dir.path());
             }
         }
         let mut child = command
@@ -619,12 +620,12 @@ impl Batch {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
         if !ready {
+            let _ = child.kill().await;
             return Err(StartError::Spawn("kernel did not open ports".into()));
         }
 
         Ok(Batch {
             engine,
-            items,
             ports,
             child: Some(child),
             dir,
@@ -659,14 +660,13 @@ impl Batch {
     }
 
     pub fn dir(&self) -> &Path {
-        &self.dir
+        self.dir.path()
     }
 }
 
 impl Drop for Batch {
     fn drop(&mut self) {
         self.kill();
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 

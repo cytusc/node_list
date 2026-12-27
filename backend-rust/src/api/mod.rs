@@ -138,29 +138,85 @@ pub struct AppState {
     session: SessionSigner,
     login: LoginLimiter,
     last_heartbeat: Mutex<Option<Instant>>,
-    facts: Mutex<Option<(Instant, Arc<Vec<results::Row>>)>>,
+    facts: tokio::sync::Mutex<Option<(Instant, Arc<results::Facts>)>>,
 }
 
 impl AppState {
-    async fn facts(&self) -> Result<Arc<Vec<results::Row>>, String> {
+    async fn page_body(
+        &self,
+        conn: &tokio_postgres::Client,
+        facts: &results::Facts,
+        query: Option<&results::ResultsQuery>,
+    ) -> Result<Option<Value>, String> {
+        let (rows, total, page, limit) =
+            results::resolve_page(facts, query, Utc::now(), self.cfg.limits.voting_version);
+        let identities: Vec<_> = rows.iter().map(|row| row.identity.as_str()).collect();
+        let payloads = store::load_payloads(conn, &identities).await?;
+        Ok(results::build_body(
+            facts, &rows, &payloads, total, page, limit,
+        ))
+    }
+
+    async fn load_results_snapshot(
+        &self,
+        query: Option<&results::ResultsQuery>,
+    ) -> Result<(Arc<results::Facts>, Value), String> {
+        let mut conn = self.pool.get().await?;
+        let tx = conn
+            .build_transaction()
+            .isolation_level(tokio_postgres::IsolationLevel::RepeatableRead)
+            .read_only(true)
+            .start()
+            .await
+            .map_err(|err| format!("snapshot begin: {err}"))?;
+        let facts = Arc::new(results::Facts::new(store::load_facts(tx.client()).await?));
+        let body = self
+            .page_body(tx.client(), &facts, query)
+            .await?
+            .ok_or_else(|| "incomplete results snapshot".to_string())?;
+        tx.commit()
+            .await
+            .map_err(|err| format!("snapshot commit: {err}"))?;
+        Ok((facts, body))
+    }
+
+    async fn results_body(&self, query: Option<&results::ResultsQuery>) -> Result<Value, String> {
         let ttl = Duration::from_millis(self.cfg.results_cache_ms);
-        if ttl > Duration::ZERO {
-            if let Ok(cache) = self.facts.lock() {
-                if let Some((at, rows)) = cache.as_ref() {
-                    if at.elapsed() < ttl {
-                        return Ok(rows.clone());
-                    }
-                }
+        if ttl.is_zero() {
+            return self
+                .load_results_snapshot(query)
+                .await
+                .map(|(_, body)| body);
+        }
+
+        // Only a cold or invalidated snapshot holds the refresh lock during I/O.
+        let mut cache = self.facts.lock().await;
+        while let Some((at, facts)) = cache.as_ref() {
+            if at.elapsed() >= ttl {
+                break;
+            }
+            let facts = Arc::clone(facts);
+            drop(cache);
+            let body = {
+                let conn = self.pool.get().await?;
+                self.page_body(&conn, &facts, query).await?
+            };
+            if let Some(body) = body {
+                return Ok(body);
+            }
+            // A node left the live view. Reuse a concurrent refresh if one won.
+            cache = self.facts.lock().await;
+            if cache
+                .as_ref()
+                .is_some_and(|(_, old)| Arc::ptr_eq(old, &facts))
+            {
+                break;
             }
         }
-        let conn = self.pool.get().await?;
-        let rows = Arc::new(store::load_facts(&conn).await?);
-        if ttl > Duration::ZERO {
-            if let Ok(mut cache) = self.facts.lock() {
-                *cache = Some((Instant::now(), rows.clone()));
-            }
-        }
-        Ok(rows)
+        *cache = None;
+        let (fresh, body) = self.load_results_snapshot(query).await?;
+        *cache = Some((Instant::now(), fresh));
+        Ok(body)
     }
 
     async fn beat_if_due(&self) {
@@ -436,26 +492,13 @@ async fn results(State(state): State<Arc<AppState>>, headers: HeaderMap, uri: Ur
     };
     state.beat_if_due().await;
 
-    let now = Utc::now();
-    let voting = state.cfg.limits.voting_version;
-    let rows = match state.facts().await {
-        Ok(rows) => rows,
+    match state.results_body(query.as_ref()).await {
+        Ok(body) => payload(StatusCode::OK, &body, true),
         Err(err) => {
             tracing::error!(error = %err, "live results query failed");
-            return read_failed();
+            read_failed()
         }
-    };
-    let (page_rows, total, page, limit) = results::resolve_page(&rows, query.as_ref(), now, voting);
-    let identities: Vec<String> = page_rows.iter().map(|row| row.identity.clone()).collect();
-    let payloads = match store::load_payloads_for(&state.pool, &identities).await {
-        Ok(payloads) => payloads,
-        Err(err) => {
-            tracing::error!(error = %err, "live results payload query failed");
-            return read_failed();
-        }
-    };
-    let body = results::build_body(&rows, &page_rows, &payloads, total, page, limit);
-    payload(StatusCode::OK, &body, true)
+    }
 }
 
 async fn services(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
@@ -772,7 +815,7 @@ pub async fn serve(config: ApiConfig) -> Result<(), String> {
         session: SessionSigner::new(),
         login: LoginLimiter::new(),
         last_heartbeat: Mutex::new(None),
-        facts: Mutex::new(None),
+        facts: tokio::sync::Mutex::new(None),
     });
     store::ensure_schema(&state.pool).await?;
     let router = router(state);

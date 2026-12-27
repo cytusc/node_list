@@ -6,7 +6,7 @@
 
 pub mod store;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -202,17 +202,30 @@ async fn due(pool: &Arc<PgPool>, limit: usize) -> Result<Vec<store::Candidate>, 
         .collect())
 }
 
-async fn current(pool: &Arc<PgPool>, candidate: &store::Candidate) -> Result<bool, String> {
+async fn current(
+    pool: &Arc<PgPool>,
+    candidates: &[store::Candidate],
+) -> Result<HashSet<String>, String> {
+    let keys: Vec<_> = candidates
+        .iter()
+        .map(|c| {
+            serde_json::json!({
+                "identity": c.identity, "incarnation": c.incarnation, "digest": c.digest
+            })
+        })
+        .collect();
     let conn = pool.get().await?;
-    let exists: bool = conn
-        .query_one(
-            "SELECT EXISTS(SELECT 1 FROM node_explorer_node_registry WHERE identity=$1 AND available AND incarnation=$2 AND digest=$3)",
-            &[&candidate.identity, &candidate.incarnation, &candidate.digest],
+    let rows = conn
+        .query(
+            "SELECT n.identity
+             FROM jsonb_to_recordset($1::jsonb) k(identity text, incarnation text, digest text)
+             JOIN node_explorer_node_registry n USING(identity, incarnation, digest)
+             WHERE n.available",
+            &[&serde_json::Value::Array(keys)],
         )
         .await
-        .map_err(|err| format!("exit current: {err}"))?
-        .get(0);
-    Ok(exists)
+        .map_err(|err| format!("exit current: {err}"))?;
+    Ok(rows.into_iter().map(|row| row.get(0)).collect())
 }
 
 pub async fn round(
@@ -227,17 +240,18 @@ pub async fn round(
     }
     let mut items = Vec::new();
     let mut meta: HashMap<String, store::Candidate> = HashMap::new();
+    let eligible = current(pool, &candidates).await?;
     for candidate in candidates {
-        if !current(pool, &candidate).await? {
+        if !eligible.contains(&candidate.identity) {
             continue;
         }
         match decode_proxy(&candidate.node) {
             Ok(proxy) => {
-                meta.insert(candidate.identity.clone(), candidate.clone());
                 items.push(BatchItem {
-                    identity: candidate.identity,
+                    identity: candidate.identity.clone(),
                     proxy,
                 });
+                meta.insert(candidate.identity.clone(), candidate);
             }
             Err(err) => {
                 let now = Utc::now();
@@ -272,7 +286,7 @@ pub async fn round(
         }
         start
     };
-    let mut batch = match Batch::start(items.clone(), base, Some(Engine::Mihomo)).await {
+    let mut batch = match Batch::start(&items, base, Some(Engine::Mihomo)).await {
         Ok(batch) => batch,
         Err(err) => {
             tracing::warn!(error = ?err, "exit kernel failed; marking infrastructure");

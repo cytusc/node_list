@@ -8,12 +8,12 @@
 pub mod store;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 use crate::domain::decode_proxy;
 use crate::kernel::{self, Batch, BatchItem, Engine, ProbeStatus, StartError};
@@ -141,7 +141,6 @@ impl CheckResult {
 
 struct RoundStats {
     counts: std::collections::HashMap<String, i64>,
-    in_flight: AtomicUsize,
     queued_xray: usize,
     queued_mihomo: usize,
     last: String,
@@ -156,7 +155,6 @@ impl RoundStats {
     fn new() -> Self {
         RoundStats {
             counts: Default::default(),
-            in_flight: AtomicUsize::new(0),
             queued_xray: 0,
             queued_mihomo: 0,
             last: String::new(),
@@ -173,13 +171,13 @@ impl RoundStats {
         *self.counts.entry(key).or_insert(0) += 1;
     }
 
-    fn payload(&self) -> Value {
+    fn payload(&self, in_flight: usize) -> Value {
         json!({
             "running": true,
             "error": "",
             "xrayQueued": self.queued_xray,
             "mihomoQueued": self.queued_mihomo,
-            "inFlight": self.in_flight.load(Ordering::Relaxed),
+            "inFlight": in_flight,
             "lastCompletedAt": self.last,
             "cycleStartedAt": self.started_at,
             "lastDurationSeconds": self.started.elapsed().as_secs(),
@@ -192,8 +190,7 @@ impl RoundStats {
     }
 }
 
-async fn evaluate(item: &BatchItem, outcome: &kernel::ProbeOutcome, engine: Engine) -> CheckResult {
-    let _ = item;
+fn evaluate(outcome: &kernel::ProbeOutcome, engine: Engine) -> CheckResult {
     CheckResult {
         checked_at: Utc::now().to_rfc3339(),
         status: match outcome.status {
@@ -236,66 +233,53 @@ fn config_error(identity: &str, code: &str) -> CheckResult {
 }
 
 async fn run_batch(
-    pool: &Arc<PgPool>,
+    processed: &mut i64,
     owner: &mut tokio_postgres::Client,
     cfg: &LiveConfig,
     ports: &Ports,
     stats: &mut RoundStats,
-    items: Vec<BatchItem>,
+    items: &[BatchItem],
     digest: &std::collections::HashMap<String, (String, String)>,
-    engine_hint: Option<Engine>,
-) {
+    engine: Engine,
+) -> Result<(), String> {
     if items.is_empty() {
-        return;
+        return Ok(());
     }
-    // A batch can take most of a minute at 2C2G concurrency. Refresh the
-    // heartbeat at every chunk so the container health check does not go stale
-    // in the middle of a long round.
-    let _ = store::heartbeat(owner, stats.payload()).await;
     let base = ports.reserve(items.len());
-    let engine = engine_hint.unwrap_or_else(|| {
-        if items.iter().all(|item| kernel::xray_supported(&item.proxy)) {
-            Engine::Xray
-        } else {
-            Engine::Mihomo
-        }
-    });
-    match Batch::start(items.clone(), base, Some(engine)).await {
+    match Batch::start(items, base, Some(engine)).await {
         Ok(mut batch) => {
             stats.kernel_starts += 1;
-            let engine = batch.engine;
-            let semaphore = Arc::new(Semaphore::new(cfg.workers));
-            let mut handles = Vec::with_capacity(items.len());
-            for (index, item) in items.iter().enumerate() {
-                let Some(url) = batch.proxy_url(index) else {
-                    continue;
+            let mut active = JoinSet::new();
+            let mut pending = items.iter().enumerate();
+            let mut completed = Vec::with_capacity(items.len());
+            let mut heartbeat = tokio::time::interval(Duration::from_secs(15));
+            heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                while active.len() < cfg.workers {
+                    let Some((index, item)) = pending.next() else {
+                        break;
+                    };
+                    let url = batch.proxy_url(index).ok_or("missing batch port")?;
+                    let timeout = cfg.timeout;
+                    let identity = item.identity.clone();
+                    active.spawn(async move { (identity, kernel::probe(&url, timeout).await) });
+                }
+                if active.is_empty() {
+                    break;
+                }
+                let joined = tokio::select! {
+                    _ = heartbeat.tick() => {
+                        let _ = store::heartbeat(owner, stats.payload(active.len())).await;
+                        continue;
+                    }
+                    result = active.join_next() => result,
                 };
-                let permit = match semaphore.clone().acquire_owned().await {
-                    Ok(permit) => permit,
-                    Err(_) => break,
-                };
-                stats.in_flight.fetch_add(1, Ordering::Relaxed);
-                let timeout = cfg.timeout;
-                let identity = item.identity.clone();
-                handles.push(tokio::spawn(async move {
-                    let outcome = kernel::probe(&url, timeout).await;
-                    drop(permit);
-                    (identity, outcome)
-                }));
-            }
-            let mut completed = Vec::with_capacity(handles.len());
-            for handle in handles {
-                let Ok((identity, outcome)) = handle.await else {
-                    continue;
-                };
-                stats.in_flight.fetch_sub(1, Ordering::Relaxed);
+                let Some(joined) = joined else { break };
+                let (identity, outcome) = joined.map_err(|err| format!("liveness probe: {err}"))?;
                 let Some((incarnation, node_digest)) = digest.get(&identity) else {
                     continue;
                 };
-                let Some(item) = items.iter().find(|item| item.identity == identity) else {
-                    continue;
-                };
-                let result = evaluate(item, &outcome, engine).await;
+                let result = evaluate(&outcome, engine);
                 stats.record(engine, &result.status);
                 completed.push(Completed {
                     identity,
@@ -304,16 +288,8 @@ async fn run_batch(
                     result,
                 });
             }
-            if let Err(err) = store::save_batch(
-                owner,
-                &completed,
-                cfg.interval,
-                cfg.max_backoff,
-            )
-            .await
-            {
-                tracing::warn!(error = %err, count = completed.len(), "liveness batch save failed");
-            }
+            *processed +=
+                store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await?;
             batch.kill();
         }
         Err(StartError::Config(message)) => {
@@ -329,48 +305,27 @@ async fn run_batch(
                         digest: digest.clone(),
                         result,
                     }];
-                    if let Err(err) =
-                        store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await
-                    {
-                        tracing::warn!(error = %err, identity = item.identity, "liveness save failed");
-                    }
+                    *processed +=
+                        store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await?;
                 }
                 stats.record(engine, "config_error");
             } else {
                 // Bisect: one bad config must not take its batch down.
                 let mid = items.len() / 2;
                 let (left, right) = items.split_at(mid);
-                let left = left.to_vec();
-                let right = right.to_vec();
-                Box::pin(run_batch(
-                    pool,
-                    &mut *owner,
-                    cfg,
-                    ports,
-                    stats,
-                    left,
-                    digest,
-                    Some(engine),
-                ))
-                .await;
-                Box::pin(run_batch(
-                    pool,
-                    &mut *owner,
-                    cfg,
-                    ports,
-                    stats,
-                    right,
-                    digest,
-                    Some(engine),
-                ))
-                .await;
+                for part in [left, right] {
+                    Box::pin(run_batch(
+                        processed, owner, cfg, ports, stats, part, digest, engine,
+                    ))
+                    .await?;
+                }
             }
         }
         Err(StartError::Spawn(message)) => {
             stats.kernel_failures += 1;
             tracing::warn!(error = %message, "kernel unavailable");
             let mut completed = Vec::with_capacity(items.len());
-            for item in &items {
+            for item in items {
                 let mut result = config_error(&item.identity, "kernel_unavailable");
                 result.status = "infrastructure".into();
                 result.engine = engine.as_str().into();
@@ -384,13 +339,11 @@ async fn run_batch(
                 }
                 stats.record(engine, "infrastructure");
             }
-            if let Err(err) =
-                store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await
-            {
-                tracing::warn!(error = %err, count = completed.len(), "liveness batch save failed");
-            }
+            *processed +=
+                store::save_batch(owner, &completed, cfg.interval, cfg.max_backoff).await?;
         }
     }
+    Ok(())
 }
 
 struct Cycle {
@@ -410,6 +363,61 @@ impl RoundStats {
     }
 }
 
+#[derive(Default)]
+struct Pending {
+    digests: std::collections::HashMap<String, (String, String)>,
+    xray: Vec<BatchItem>,
+    mihomo: Vec<BatchItem>,
+}
+
+impl Pending {
+    fn enqueue(&mut self, candidates: Vec<store::Candidate>) -> Vec<Completed> {
+        let mut failures = Vec::new();
+        for candidate in candidates {
+            match decode_proxy(&candidate.node) {
+                Ok(proxy) => {
+                    self.digests.insert(
+                        candidate.identity.clone(),
+                        (candidate.incarnation, candidate.digest),
+                    );
+                    let item = BatchItem {
+                        identity: candidate.identity,
+                        proxy,
+                    };
+                    if kernel::xray_supported(&item.proxy) {
+                        self.xray.push(item);
+                    } else {
+                        self.mihomo.push(item);
+                    }
+                }
+                Err(err) => {
+                    let result = config_error(&candidate.identity, &err.code());
+                    failures.push(Completed {
+                        identity: candidate.identity,
+                        incarnation: candidate.incarnation,
+                        digest: candidate.digest,
+                        result,
+                    });
+                }
+            }
+        }
+        failures
+    }
+
+    fn largest(&self) -> usize {
+        self.xray.len().max(self.mihomo.len())
+    }
+
+    fn take(&mut self, limit: usize) -> (Engine, Vec<BatchItem>) {
+        let (engine, queue) = if self.xray.len() >= self.mihomo.len() {
+            (Engine::Xray, &mut self.xray)
+        } else {
+            (Engine::Mihomo, &mut self.mihomo)
+        };
+        (engine, queue.drain(..queue.len().min(limit)).collect())
+    }
+}
+
 async fn round(
     pool: &Arc<PgPool>,
     owner: &mut tokio_postgres::Client,
@@ -422,7 +430,7 @@ async fn round(
         if let Some(cycle) = cycle.take() {
             let mut stats = RoundStats::from_cycle(&cycle);
             stats.last = Utc::now().to_rfc3339();
-            store::heartbeat(owner, stats.payload()).await?;
+            store::heartbeat(owner, stats.payload(0)).await?;
         } else {
             // An idle worker still needs a fresh heartbeat for `-health`.
             store::heartbeat_owner(owner, true, "").await?;
@@ -438,119 +446,49 @@ async fn round(
             processed: 0,
         });
     }
-    let mut stats = RoundStats::from_cycle(cycle.as_ref().expect("cycle"));
+    let cycle_state = cycle.as_mut().expect("cycle");
+    let mut stats = RoundStats::from_cycle(cycle_state);
     stats.pg_wait_ms = pool.wait_ms();
-    let mut handled = 0i64;
-    let mut digests: std::collections::HashMap<String, (String, String)> = Default::default();
-    let mut xray_items: Vec<BatchItem> = Vec::new();
-    let mut mihomo_items: Vec<BatchItem> = Vec::new();
-    let mut decode_failures: Vec<Completed> = Vec::new();
-
-    for candidate in &due {
-        digests.insert(
-            candidate.identity.clone(),
-            (candidate.incarnation.clone(), candidate.digest.clone()),
-        );
-        match decode_proxy(&candidate.node) {
-            Ok(proxy) => {
-                let item = BatchItem {
-                    identity: candidate.identity.clone(),
-                    proxy,
-                };
-                if kernel::xray_supported(&item.proxy) {
-                    xray_items.push(item);
-                } else {
-                    mihomo_items.push(item);
-                }
-            }
-            Err(err) => {
-                let result = config_error(&candidate.identity, &err.code());
+    let mut pending = Pending::default();
+    let mut chunks = due.chunks(cfg.batch_size);
+    // Buffer at most one partial batch per engine between reads. If the slot is
+    // busy the other identities stay due, without loading their configurations.
+    while chunks.len() > 0 || pending.largest() > 0 {
+        let Some(heavy) = pool.acquire_heavy("node-liveness-heavy").await? else {
+            break;
+        };
+        while pending.largest() < cfg.batch_size {
+            let Some(keys) = chunks.next() else { break };
+            let failures = pending.enqueue(store::load_candidates(&heavy, keys).await?);
+            for _ in &failures {
                 stats.record(Engine::Xray, "config_error");
-                decode_failures.push(Completed {
-                    identity: candidate.identity.clone(),
-                    incarnation: candidate.incarnation.clone(),
-                    digest: candidate.digest.clone(),
-                    result,
-                });
-                handled += 1;
             }
+            cycle_state.processed +=
+                store::save_batch(owner, &failures, cfg.interval, cfg.max_backoff).await?;
         }
-    }
-    if !decode_failures.is_empty() {
-        store::save_batch(owner, &decode_failures, cfg.interval, cfg.max_backoff).await?;
-    }
-
-    // Keep batches bounded; the scheduler will pick up the rest next poll.
-    let xray_chunks: Vec<Vec<BatchItem>> = if xray_items.len() > cfg.batch_size {
-        xray_items
-            .chunks(cfg.batch_size)
-            .map(|c| c.to_vec())
-            .collect()
-    } else if xray_items.is_empty() {
-        Vec::new()
-    } else {
-        vec![xray_items]
-    };
-    let mihomo_chunks: Vec<Vec<BatchItem>> = if mihomo_items.len() > cfg.batch_size {
-        mihomo_items
-            .chunks(cfg.batch_size)
-            .map(|c| c.to_vec())
-            .collect()
-    } else if mihomo_items.is_empty() {
-        Vec::new()
-    } else {
-        vec![mihomo_items]
-    };
-    stats.queued_xray = xray_chunks.len();
-    stats.queued_mihomo = mihomo_chunks.len();
-
-    // A round can cover thousands of due nodes, so the memory slot is taken
-    // per batch, not for the whole round. If another service owns it, the
-    // remaining chunks stay due and the next poll picks them up.
-    'batches: {
-        for chunk in xray_chunks {
-            let Some(heavy) = pool.acquire_heavy("node-liveness-heavy").await? else {
-                break 'batches;
-            };
-            handled += chunk.len() as i64;
-            run_batch(
-                pool,
-                &mut *owner,
-                cfg,
-                ports,
-                &mut stats,
-                chunk,
-                &digests,
-                Some(Engine::Xray),
-            )
-            .await;
-            drop(heavy);
+        if pending.largest() == 0 {
+            break;
         }
-        for chunk in mihomo_chunks {
-            let Some(heavy) = pool.acquire_heavy("node-liveness-heavy").await? else {
-                break 'batches;
-            };
-            handled += chunk.len() as i64;
-            run_batch(
-                pool,
-                &mut *owner,
-                cfg,
-                ports,
-                &mut stats,
-                chunk,
-                &digests,
-                Some(Engine::Mihomo),
-            )
-            .await;
-            drop(heavy);
+        let (engine, items) = pending.take(cfg.batch_size);
+        stats.queued_xray = pending.xray.len().div_ceil(cfg.batch_size);
+        stats.queued_mihomo = pending.mihomo.len().div_ceil(cfg.batch_size);
+        run_batch(
+            &mut cycle_state.processed,
+            owner,
+            cfg,
+            ports,
+            &mut stats,
+            &items,
+            &pending.digests,
+            engine,
+        )
+        .await?;
+        for item in items {
+            pending.digests.remove(&item.identity);
         }
-    }
-
-    if let Some(cycle) = cycle.as_mut() {
-        cycle.processed += handled;
     }
     stats.last = Utc::now().to_rfc3339();
-    store::heartbeat(owner, stats.payload()).await?;
+    store::heartbeat(owner, stats.payload(0)).await?;
     if cycle
         .as_ref()
         .is_some_and(|cycle| cycle.processed >= cycle.target)
@@ -591,6 +529,40 @@ pub async fn run() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_splits_engines_keeps_order_and_excludes_decode_failures() {
+        let mut pending = Pending::default();
+        let candidates = [
+            ("http", 443),
+            ("vless", 443),
+            ("http", 443),
+            ("http", 443),
+            ("http", 0),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (kind, port))| store::Candidate {
+            identity: i.to_string(),
+            incarnation: "v1".into(),
+            digest: "config".into(),
+            node: json!({"rawConfig": {"type": kind, "server": "example.org", "port": port}}),
+        })
+        .collect();
+        let failures = pending.enqueue(candidates);
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0].identity, "4");
+        assert_eq!(failures[0].result.status, "config_error");
+        assert_eq!(pending.digests.len(), 4);
+        let (engine, batch) = pending.take(2);
+        assert_eq!(engine, Engine::Xray);
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0].identity, "0");
+        assert_eq!(batch[1].identity, "2");
+        assert_eq!(pending.take(2).1[0].identity, "3");
+        assert_eq!(pending.take(2).0, Engine::Mihomo);
+        assert_eq!(pending.largest(), 0);
+    }
 
     #[test]
     fn backoff_doubles_and_caps() {

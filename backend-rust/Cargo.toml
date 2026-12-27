@@ -8,13 +8,10 @@ description = "Rust backend for Node Explorer (API + ingest + liveness + exit + 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "time", "sync", "signal", "fs", "io-util"] }
 axum = { version = "0.8", features = ["macros"] }
-tower = "0.5"
-tower-http = { version = "0.6", features = ["fs", "trace"] }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1", "with-chrono-0_4"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "charset", "http2"] }
-notify = "8"
 chrono = { version = "0.4", features = ["serde"] }
 hmac = "0.12"
 ring = "0.17"
@@ -28,10 +25,6 @@ percent-encoding = "2"
 serde_yaml_ng = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-async-trait = "0.1"
-futures-util = "0.3"
-bytes = "1"
-thiserror = "2"
 tempfile = "3"
 # Short-lived probe objects and JSON buffers dominate allocation; mimalloc keeps
 # RSS flatter than the system allocator on both Windows and musl.

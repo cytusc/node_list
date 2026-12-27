@@ -43,6 +43,7 @@ export function useResults(url: string, callbacks: ResultsCallbacks = {}) {
   const [results, setResults] = useState<NodeResults | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const previousJson = useRef<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const requestPending = useRef(false);
   const pollFailures = useRef(0);
@@ -78,9 +79,11 @@ export function useResults(url: string, callbacks: ResultsCallbacks = {}) {
         if (!isValidResults(body)) throw new Error("接口返回的节点数据格式无效");
         pollFailures.current = 0;
         nextPollAt.current = 0;
-        setResults((previous) =>
-          JSON.stringify(previous) === JSON.stringify(body) ? previous : body,
-        );
+        const serialized = JSON.stringify(body);
+        if (serialized !== previousJson.current) {
+          previousJson.current = serialized;
+          setResults(body);
+        }
         callbacksRef.current.onLoaded?.(body, background);
         setError("");
         if (announce) toast.success("已刷新可用节点");
@@ -90,6 +93,7 @@ export function useResults(url: string, callbacks: ResultsCallbacks = {}) {
           nextPollAt.current =
             Date.now() + Math.min(5000 * 2 ** pollFailures.current, 60000);
           if (!background) {
+            previousJson.current = null;
             setResults(null);
             callbacksRef.current.onFailed?.(false);
           }

@@ -217,16 +217,19 @@ async fn current(client: &tokio_postgres::Client, ip: &str) -> Result<bool, Stri
     Ok(exists)
 }
 
-async fn provider_waiting(client: &tokio_postgres::Client, provider: &str) -> Result<bool, String> {
-    let next: Option<DateTime<Utc>> = client
-        .query_opt(
-            "SELECT next_at FROM node_explorer_attribute_limits WHERE provider=$1",
-            &[&provider],
+async fn risk_providers_ready(client: &tokio_postgres::Client) -> Result<(bool, bool), String> {
+    let deadline = Utc::now() + chrono::Duration::seconds(10);
+    let row = client
+        .query_one(
+            "SELECT NOT EXISTS (SELECT 1 FROM node_explorer_attribute_limits
+                                WHERE provider='ippure' AND next_at > $1),
+                    NOT EXISTS (SELECT 1 FROM node_explorer_attribute_limits
+                                WHERE provider='ipfinal' AND next_at > $1)",
+            &[&deadline],
         )
         .await
-        .map_err(|err| format!("provider limit: {err}"))?
-        .map(|row| row.get(0));
-    Ok(next.is_some_and(|next| next > Utc::now() + chrono::Duration::seconds(10)))
+        .map_err(|err| format!("provider limit: {err}"))?;
+    Ok((row.get(0), row.get(1)))
 }
 
 async fn before_provider(client: &tokio_postgres::Client, provider: &str) -> Result<(), String> {
@@ -555,7 +558,8 @@ impl Enricher {
             exit_ips.push(exit_ip);
             batch_items.push(item);
         }
-        let batch = match Batch::start(batch_items, carrier_port_base(), Some(Engine::Mihomo)).await
+        let batch = match Batch::start(&batch_items, carrier_port_base(), Some(Engine::Mihomo))
+            .await
         {
             Ok(batch) => batch,
             Err(err) => {
@@ -565,7 +569,7 @@ impl Enricher {
         };
         let mut last_error = String::from("carrier-failed");
         let mut failed_codes: Vec<String> = Vec::new();
-        for index in 0..batch.items.len() {
+        for (index, item) in batch_items.iter().enumerate() {
             let exit_ip = exit_ips.get(index).map(String::as_str).unwrap_or("");
             let Some(proxy_url) = batch.proxy_url(index) else {
                 continue;
@@ -574,7 +578,7 @@ impl Enricher {
             let http = match kernel::build_client(&proxy_url, Duration::from_secs(10)).await {
                 Ok(http) => http,
                 Err(err) => {
-                    tracing::warn!(error = %err, provider = label, carrier = %batch.items[index].identity, carrier_exit_ip = exit_ip, target, "risk carrier client failed");
+                    tracing::warn!(error = %err, provider = label, carrier = %item.identity, carrier_exit_ip = exit_ip, target, "risk carrier client failed");
                     last_error = "carrier-failed".into();
                     failed_codes.push(last_error.clone());
                     continue;
@@ -603,7 +607,7 @@ impl Enricher {
                     self.mark_carrier_success(provider, exit_ip).await;
                     tracing::info!(
                         provider = label,
-                        carrier = %batch.items[index].identity,
+                        carrier = %item.identity,
                         carrier_exit_ip = exit_ip,
                         target,
                         elapsed_ms,
@@ -618,7 +622,7 @@ impl Enricher {
                 Err(err) => {
                     tracing::warn!(
                         provider = label,
-                        carrier = %batch.items[index].identity,
+                        carrier = %item.identity,
                         carrier_exit_ip = exit_ip,
                         attempt = index + 1,
                         target,
@@ -1291,6 +1295,9 @@ pub async fn run() -> Result<(), String> {
             let _ = heartbeat(&owner, true).await;
             last_beat = Instant::now();
         }
+        if shared.semaphore.available_permits() == 0 {
+            continue;
+        }
         let now = Instant::now();
         let mut failed = shared.failed.lock().await;
         failed.retain(|_, until| now < *until);
@@ -1300,8 +1307,12 @@ pub async fn run() -> Result<(), String> {
         // be queried. Mirror before_provider's 10s threshold so in-process
         // backoffs (carrier-pool failure, provider cooldown) also stop
         // fetching risk-only candidates.
-        let ippure_ready = !provider_waiting(&owner, "ippure").await.unwrap_or(false);
-        let ipfinal_ready = !provider_waiting(&owner, "ipfinal").await.unwrap_or(false);
+        let (ippure_ready, ipfinal_ready) =
+            risk_providers_ready(&owner).await.unwrap_or_else(|err| {
+                tracing::warn!(error = %err, "provider readiness unavailable");
+                // Each actual request still goes through before_provider.
+                (true, true)
+            });
         let ippure_waiting = {
             let next = shared.enricher.ippure_slot.next.lock().await;
             next.saturating_duration_since(Instant::now()) > Duration::from_secs(10)

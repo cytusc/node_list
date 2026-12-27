@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use tokio_postgres::Client;
+use tokio_postgres::{Client, Transaction};
 
 use super::convert::{CONVERTER_VERSION, Conversion, Converted};
 use crate::domain;
@@ -126,6 +126,61 @@ fn prepare_nodes<'a>(source: &str, result: &'a Conversion) -> Result<Vec<Pending
         .collect())
 }
 
+async fn begin_write(client: &mut Client) -> Result<Transaction<'_>, String> {
+    let tx = client
+        .transaction()
+        .await
+        .map_err(|err| format!("begin: {err}"))?;
+    tx.batch_execute(
+        "SET LOCAL statement_timeout = '5min';
+         SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('source-ingest-write'));",
+    )
+    .await
+    .map_err(|err| format!("ingest lock: {err}"))?;
+    Ok(tx)
+}
+
+fn outcome(status: &str) -> SaveOutcome {
+    match status {
+        "partial" => SaveOutcome::Partial,
+        "rejected" => SaveOutcome::Rejected,
+        _ => SaveOutcome::Complete,
+    }
+}
+
+async fn touch_batch(
+    tx: &Transaction<'_>,
+    source: &str,
+    digest: &str,
+) -> Result<Option<SaveOutcome>, String> {
+    tx.query_opt(
+        "UPDATE node_explorer_source_batches SET fetched_at=now()
+         WHERE source=$1 AND digest=$2 RETURNING status",
+        &[&source, &digest],
+    )
+    .await
+    .map(|row| row.map(|r| outcome(r.get(0))))
+    .map_err(|err| format!("batch refresh: {err}"))
+}
+
+pub async fn refresh_existing(
+    client: &mut Client,
+    pool: &Arc<PgPool>,
+    source: &str,
+    digest: &str,
+) -> Result<Option<SaveOutcome>, String> {
+    if source.is_empty() || source.len() > 100 {
+        return Err("invalid source batch".into());
+    }
+    let tx = begin_write(client).await?;
+    let existing = touch_batch(&tx, source, digest).await?;
+    tx.commit().await.map_err(|err| format!("commit: {err}"))?;
+    if existing.is_some() {
+        spawn_prune(pool, source);
+    }
+    Ok(existing)
+}
+
 pub async fn save(
     client: &mut Client,
     pool: &Arc<PgPool>,
@@ -143,20 +198,7 @@ pub async fn save(
         return Err("invalid source batch".into());
     }
 
-    let tx = client
-        .transaction()
-        .await
-        .map_err(|err| format!("begin: {err}"))?;
-    tx.batch_execute("SET LOCAL statement_timeout = '5min'")
-        .await
-        .map_err(|err| format!("timeout: {err}"))?;
-    tx.execute(
-        "SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('source-ingest-write'))",
-        &[],
-    )
-    .await
-    .map_err(|err| format!("ingest lock: {err}"))?;
-
+    let tx = begin_write(client).await?;
     let status = if result.rejected.len() > 0 {
         "partial"
     } else if result.nodes.is_empty() {
@@ -165,28 +207,11 @@ pub async fn save(
         "complete"
     };
 
-    let existing: Option<String> = tx
-        .query_opt(
-            "SELECT status FROM node_explorer_source_batches WHERE source=$1 AND digest=$2",
-            &[&source, &digest],
-        )
-        .await
-        .map_err(|err| format!("existing batch: {err}"))?
-        .map(|row| row.get(0));
-    if let Some(existing) = existing {
-        tx.execute(
-            "UPDATE node_explorer_source_batches SET fetched_at=now() WHERE source=$1 AND digest=$2",
-            &[&source, &digest],
-        )
-        .await
-        .map_err(|err| format!("batch refresh: {err}"))?;
+    // Recheck under the write lock after conversion.
+    if let Some(existing) = touch_batch(&tx, source, digest).await? {
         tx.commit().await.map_err(|err| format!("commit: {err}"))?;
         spawn_prune(pool, source);
-        return Ok(match existing.as_str() {
-            "rejected" => SaveOutcome::Rejected,
-            "partial" => SaveOutcome::Partial,
-            _ => SaveOutcome::Complete,
-        });
+        return Ok(existing);
     }
 
     let pending = prepare_nodes(source, result)?;
@@ -366,11 +391,7 @@ pub async fn save(
     tx.commit().await.map_err(|err| format!("commit: {err}"))?;
     spawn_prune(pool, source);
 
-    Ok(match status {
-        "partial" => SaveOutcome::Partial,
-        "rejected" => SaveOutcome::Rejected,
-        _ => SaveOutcome::Complete,
-    })
+    Ok(outcome(status))
 }
 
 fn spawn_prune(pool: &Arc<PgPool>, source: &str) {

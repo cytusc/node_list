@@ -182,14 +182,6 @@ pub fn as_object(value: &Value) -> &Obj {
     }
 }
 
-pub fn render_nodes(payloads: &[Value]) -> Vec<Value> {
-    payloads
-        .iter()
-        .map(|payload| Value::Object(render_shaped(as_object(payload), NODE_FIELDS)))
-        .map(|node| public_node(node))
-        .collect()
-}
-
 pub fn render_node(payload: &Value) -> Value {
     public_node(Value::Object(render_shaped(
         as_object(payload),

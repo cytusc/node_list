@@ -18,15 +18,15 @@ use crate::store::PgPool;
 
 pub const DUE_SQL: &str = r#"
 WITH base AS (
- SELECT n.identity,n.incarnation,n.digest,n.node,n.available,
+ SELECT n.identity,n.incarnation,n.digest,n.available,
   a.identity AS attempt_id,a.incarnation AS attempt_incarnation,a.digest AS attempt_digest,
   coalesce((a.payload->>'successStreak')::int,0) AS streak,
   coalesce(a.next_at,'-infinity'::timestamptz) AS due_at
  FROM node_explorer_node_registry n
  LEFT JOIN node_explorer_liveness_attempts a USING(identity)
 )
-SELECT identity,incarnation,digest,node FROM (
- SELECT identity,incarnation,digest,node,
+SELECT identity FROM (
+ SELECT identity,
   CASE WHEN attempt_id IS NULL OR attempt_incarnation<>incarnation OR attempt_digest<>digest OR (NOT available AND streak>=1) THEN 0
    WHEN available THEN 1 ELSE 2 END AS prio,
   CASE WHEN NOT available AND streak>=1 THEN 0 ELSE 1 END AS subprio,
@@ -77,12 +77,30 @@ pub async fn acquire(pool: &Arc<PgPool>) -> Result<Client, String> {
     Ok(client)
 }
 
-pub async fn due(pool: &Arc<PgPool>, limit: usize) -> Result<Vec<Candidate>, String> {
+pub async fn due(pool: &Arc<PgPool>, limit: usize) -> Result<Vec<String>, String> {
     let conn = pool.get().await?;
     let rows = conn
         .query(DUE_SQL, &[&(limit as i64)])
         .await
         .map_err(|err| format!("due query: {err}"))?;
+    Ok(rows.into_iter().map(|row| row.get(0)).collect())
+}
+
+// Fetch configuration only for the next batch, in the scheduler's priority order.
+pub async fn load_candidates(
+    conn: &Client,
+    identities: &[String],
+) -> Result<Vec<Candidate>, String> {
+    let rows = conn
+        .query(
+            "SELECT n.identity, n.incarnation, n.digest, n.node
+             FROM unnest($1::text[]) WITH ORDINALITY AS k(identity, ord)
+             JOIN node_explorer_node_registry n USING(identity)
+             ORDER BY k.ord",
+            &[&identities],
+        )
+        .await
+        .map_err(|err| format!("liveness candidates: {err}"))?;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
         out.push(Candidate {
@@ -180,9 +198,9 @@ pub async fn save_batch(
     completed: &[Completed],
     interval: Duration,
     max_backoff: Duration,
-) -> Result<(), String> {
+) -> Result<i64, String> {
     if completed.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
     let keys = json!(completed
         .iter()
@@ -303,7 +321,8 @@ pub async fn save_batch(
     }
     tx.commit()
         .await
-        .map_err(|err| format!("commit batch: {err}"))
+        .map_err(|err| format!("commit batch: {err}"))?;
+    Ok(attempts.len() as i64)
 }
 
 pub async fn heartbeat(owner: &Client, payload: Value) -> Result<(), String> {

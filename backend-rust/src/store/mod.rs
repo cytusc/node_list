@@ -333,20 +333,9 @@ pub async fn load_facts(conn: &Client) -> Result<Vec<crate::api::results::Row>, 
     Ok(out)
 }
 
-pub async fn load_payloads_for(
-    pool: &Arc<PgPool>,
-    identities: &[String],
-) -> Result<std::collections::HashMap<String, Value>, String> {
-    if identities.is_empty() {
-        return Ok(Default::default());
-    }
-    let conn = pool.get().await?;
-    load_payloads(&conn, identities).await
-}
-
 pub async fn load_payloads(
     conn: &Client,
-    identities: &[String],
+    identities: &[&str],
 ) -> Result<std::collections::HashMap<String, Value>, String> {
     if identities.is_empty() {
         return Ok(Default::default());
@@ -363,41 +352,6 @@ pub async fn load_payloads(
         map.insert(row.get::<_, String>(0), row.get::<_, Value>(1));
     }
     Ok(map)
-}
-
-/// Reads facts and payloads in one repeatable-read snapshot, like the PHP API.
-/// The callback picks which identities are needed for the current page.
-pub async fn load_results_snapshot<F>(
-    pool: &PgPool,
-    identities_for: F,
-) -> Result<
-    (
-        Vec<crate::api::results::Row>,
-        std::collections::HashMap<String, Value>,
-    ),
-    String,
->
-where
-    F: FnOnce(&[crate::api::results::Row]) -> Vec<String>,
-{
-    let conn = pool.get().await?;
-    conn.batch_execute("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        .await
-        .map_err(|err| format!("pg begin: {err}"))?;
-    let facts = load_facts(&conn).await;
-    let result = match facts {
-        Ok(rows) => {
-            let identities = identities_for(&rows);
-            let payloads = load_payloads(&conn, &identities).await;
-            match payloads {
-                Ok(payloads) => Ok((rows, payloads)),
-                Err(err) => Err(err),
-            }
-        }
-        Err(err) => Err(err),
-    };
-    let _ = conn.batch_execute("COMMIT").await;
-    result
 }
 
 /// The visibility gate: one node counts once, in the same order as the view.

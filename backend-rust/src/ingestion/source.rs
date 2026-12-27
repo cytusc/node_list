@@ -16,13 +16,6 @@ use super::publicproxy::{self, DEFINITIONS};
 use super::repo::{self, SaveOutcome};
 use crate::store::{self, PgPool, PgSettings};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ImportKind {
-    Complete,
-    Partial,
-    Rejected,
-}
-
 struct State {
     client: Mutex<tokio_postgres::Client>,
     pool: Arc<PgPool>,
@@ -62,7 +55,16 @@ impl State {
         }
     }
 
-    async fn import_request(&self, source: &str, request: &Value) -> Result<ImportKind, String> {
+    async fn import_request(&self, source: &str, request: &Value) -> Result<SaveOutcome, String> {
+        let digest = digest(request)?;
+        {
+            let mut client = self.client.lock().await;
+            if let Some(existing) =
+                repo::refresh_existing(&mut client, &self.pool, source, &digest).await?
+            {
+                return Ok(existing);
+            }
+        }
         // The converter is the biggest transient memory consumer in the
         // source service. Hold the cross-process slot only for the conversion,
         // so a liveness/exit batch and a Node conversion never overlap on 2C2G.
@@ -70,21 +72,15 @@ impl State {
         let conversion = self.converter.convert(request).await;
         drop(heavy);
         let conversion = conversion?;
-        let digest = digest(request)?;
         let mut client = self.client.lock().await;
-        match repo::save(&mut *client, &self.pool, source, &digest, &conversion).await {
-            Ok(SaveOutcome::Complete) => Ok(ImportKind::Complete),
-            Ok(SaveOutcome::Partial) => Ok(ImportKind::Partial),
-            Ok(SaveOutcome::Rejected) => Ok(ImportKind::Rejected),
-            Err(err) => Err(err),
-        }
+        repo::save(&mut client, &self.pool, source, &digest, &conversion).await
     }
 
-    async fn import_text(&self, source: &str, text: &str) -> Result<ImportKind, String> {
+    async fn import_text(&self, source: &str, text: &str) -> Result<SaveOutcome, String> {
         self.import_request(source, &json!({"text": text})).await
     }
 
-    async fn import_items(&self, source: &str, items: Vec<Value>) -> Result<ImportKind, String> {
+    async fn import_items(&self, source: &str, items: Vec<Value>) -> Result<SaveOutcome, String> {
         self.import_request(source, &json!({"items": items})).await
     }
 }
@@ -186,7 +182,8 @@ async fn watch_file(state: Arc<State>, source: String, path: PathBuf, sweep: Dur
                 .await;
                 match result {
                     Ok(kind) => {
-                        state.report(&source, kind != ImportKind::Complete).await;
+                        last = Some(key);
+                        state.report(&source, kind != SaveOutcome::Complete).await;
                         tracing::info!(source, "subscription file imported");
                     }
                     Err(err) => {
@@ -194,7 +191,6 @@ async fn watch_file(state: Arc<State>, source: String, path: PathBuf, sweep: Dur
                         tracing::warn!(source, error = %err, "subscription file import failed");
                     }
                 }
-                last = Some(key);
                 let _ = state.heartbeat().await;
             }
         }

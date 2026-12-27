@@ -408,23 +408,21 @@ fn cmp_values(a: &SortVal, b: &SortVal, dir: Direction, natural: bool) -> Orderi
 
 /// PHP `strnatcmp`: digit runs compare numerically, everything else bytewise.
 pub fn natural_cmp(a: &str, b: &str) -> Ordering {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
+    // UTF-8 preserves scalar ordering. ASCII digits always start on a valid boundary.
+    let (left, right) = (a.as_bytes(), b.as_bytes());
     let (mut i, mut j) = (0usize, 0usize);
     while i < a.len() && j < b.len() {
-        if a[i].is_ascii_digit() && b[j].is_ascii_digit() {
+        if left[i].is_ascii_digit() && right[j].is_ascii_digit() {
             let mut ie = i;
-            while ie < a.len() && a[ie].is_ascii_digit() {
+            while ie < a.len() && left[ie].is_ascii_digit() {
                 ie += 1;
             }
             let mut je = j;
-            while je < b.len() && b[je].is_ascii_digit() {
+            while je < b.len() && right[je].is_ascii_digit() {
                 je += 1;
             }
-            let da: String = a[i..ie].iter().collect();
-            let db: String = b[j..je].iter().collect();
-            let ta = da.trim_start_matches('0');
-            let tb = db.trim_start_matches('0');
+            let ta = a[i..ie].trim_start_matches('0');
+            let tb = b[j..je].trim_start_matches('0');
             let ord = match ta.len().cmp(&tb.len()) {
                 Ordering::Equal => ta.cmp(tb),
                 other => other,
@@ -436,14 +434,15 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
             j = je;
             continue;
         }
-        let ord = a[i].cmp(&b[j]);
+        let ord = left[i].cmp(&right[j]);
         if ord != Ordering::Equal {
             return ord;
         }
         i += 1;
         j += 1;
     }
-    a.len().cmp(&b.len())
+    // Keep the original character-count tie break, including leading zeros.
+    a.chars().count().cmp(&b.chars().count())
 }
 
 fn strip_emoji(text: &str) -> String {
@@ -666,16 +665,15 @@ fn sort_dims(q: Option<&ResultsQuery>, speed_test: bool) -> Vec<SortDim> {
     dims
 }
 
-fn sort_rows(
-    rows: &[Row],
+fn sort_rows<'a>(
+    rows: impl Iterator<Item = &'a Row>,
     q: Option<&ResultsQuery>,
     speed_test: bool,
     now: DateTime<Utc>,
     voting_version: i64,
-) -> Vec<Row> {
+) -> Vec<&'a Row> {
     let dims = sort_dims(q, speed_test);
-    let mut decorated: Vec<(Row, Vec<SortVal>)> = rows
-        .iter()
+    let mut decorated: Vec<(&Row, Vec<SortVal>)> = rows
         .map(|row| {
             let mut vals = Vec::with_capacity(dims.len());
             for dim in &dims {
@@ -689,7 +687,7 @@ fn sort_rows(
                     SortDim::Col(key, _, _) => sort_value(row, *key, now, voting_version),
                 });
             }
-            (row.clone(), vals)
+            (row, vals)
         })
         .collect();
 
@@ -710,45 +708,31 @@ fn sort_rows(
     decorated.into_iter().map(|(row, _)| row).collect()
 }
 
-pub fn resolve_page(
-    all_rows: &[Row],
+pub fn resolve_page<'a>(
+    facts: &'a Facts,
     q: Option<&ResultsQuery>,
     now: DateTime<Utc>,
     voting_version: i64,
-) -> (Vec<Row>, usize, i64, i64) {
-    let speed_test = all_rows.iter().any(|row| row.speed_test);
-    let media_check = all_rows.iter().any(|row| row.media_check);
-    match q {
-        None => {
-            let ordered = sort_rows(all_rows, None, speed_test, now, voting_version);
-            let total = all_rows.len();
-            (ordered, total, 0, 0)
-        }
-        Some(q) => {
-            let filtered: Vec<Row> = all_rows
-                .iter()
-                .filter(|row| match_row(row, q, speed_test, media_check))
-                .cloned()
-                .collect();
-            let ordered = sort_rows(&filtered, Some(q), speed_test, now, voting_version);
-            let total = ordered.len();
-            let limit = q.limit.max(1);
-            let pages = if total == 0 {
-                1
-            } else {
-                ((total as f64) / (limit as f64)).ceil() as i64
-            };
-            let page = q.page.min(pages.max(1)).max(1);
-            let offset = ((page - 1) * limit) as usize;
-            let page_rows = ordered
-                .iter()
-                .skip(offset)
-                .take(limit as usize)
-                .cloned()
-                .collect();
-            (page_rows, total, page, limit)
-        }
-    }
+) -> (Vec<&'a Row>, usize, i64, i64) {
+    let filtered = facts
+        .rows
+        .iter()
+        .filter(|row| q.is_none_or(|q| match_row(row, q, facts.speed_test, facts.media_check)));
+    let ordered = sort_rows(filtered, q, facts.speed_test, now, voting_version);
+    let total = ordered.len();
+    let Some(q) = q else {
+        return (ordered, total, 0, 0);
+    };
+    let limit = q.limit.max(1);
+    let pages = (total.div_ceil(limit as usize) as i64).max(1);
+    let page = q.page.clamp(1, pages);
+    let offset = ((page - 1) * limit) as usize;
+    let rows = ordered
+        .into_iter()
+        .skip(offset)
+        .take(limit as usize)
+        .collect();
+    (rows, total, page, limit)
 }
 
 #[derive(Default)]
@@ -876,8 +860,7 @@ impl Facets {
     }
 }
 
-fn median(values: &[f64]) -> f64 {
-    let mut values = values.to_vec();
+fn median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;
     }
@@ -893,35 +876,57 @@ fn median(values: &[f64]) -> f64 {
     }
 }
 
+pub struct Facts {
+    rows: Vec<Row>,
+    speed_test: bool,
+    media_check: bool,
+    summary: Value,
+    facets: Value,
+}
+
+impl Facts {
+    pub fn new(rows: Vec<Row>) -> Self {
+        let mut country_set: HashMap<&str, ()> = HashMap::new();
+        let mut max_speed = 0.0f64;
+        let mut speeds = Vec::new();
+        let mut speed_test = false;
+        let mut media_check = false;
+        for row in &rows {
+            if !row.country.is_empty() {
+                country_set.insert(row.country.as_str(), ());
+            }
+            if row.speed > 0.0 {
+                max_speed = max_speed.max(row.speed);
+                speeds.push(row.speed);
+            }
+            speed_test |= row.speed_test;
+            media_check |= row.media_check;
+        }
+        Self {
+            speed_test,
+            media_check,
+            summary: json!({
+                "countries": country_set.len(),
+                "maxSpeed": num_value(max_speed),
+                "median": num_value(median(&mut speeds)),
+            }),
+            facets: compute_facets(&rows).to_json(),
+            rows,
+        }
+    }
+}
+
 pub fn build_body(
-    all_rows: &[Row],
-    page_rows: &[Row],
+    facts: &Facts,
+    page_rows: &[&Row],
     payloads: &HashMap<String, Value>,
     total: usize,
     page: i64,
     limit: i64,
-) -> Value {
-    let mut country_set: HashMap<&str, ()> = HashMap::new();
-    let mut max_speed = 0.0f64;
-    let mut speeds = Vec::new();
-    let mut speed_test = false;
-    let mut media_check = false;
-    for row in all_rows {
-        if !row.country.is_empty() {
-            country_set.insert(row.country.as_str(), ());
-        }
-        if row.speed > 0.0 {
-            max_speed = max_speed.max(row.speed);
-            speeds.push(row.speed);
-        }
-        speed_test |= row.speed_test;
-        media_check |= row.media_check;
-    }
-
+) -> Option<Value> {
     let mut nodes = Vec::with_capacity(page_rows.len());
     for row in page_rows {
-        let empty = Value::Object(Obj::new());
-        let payload = payloads.get(&row.identity).unwrap_or(&empty);
+        let payload = payloads.get(&row.identity)?;
         let mut node = presenter::render_node(payload);
         if let Value::Object(map) = &mut node {
             map.insert("identity".into(), Value::String(row.identity.clone()));
@@ -930,21 +935,17 @@ pub fn build_body(
         nodes.push(node);
     }
 
-    json!({
-        "speedTest": speed_test,
-        "mediaCheck": media_check,
-        "totalNodes": all_rows.len(),
-        "summary": {
-            "countries": country_set.len(),
-            "maxSpeed": num_value(max_speed),
-            "median": num_value(median(&speeds)),
-        },
-        "facets": compute_facets(all_rows).to_json(),
+    Some(json!({
+        "speedTest": facts.speed_test,
+        "mediaCheck": facts.media_check,
+        "totalNodes": facts.rows.len(),
+        "summary": facts.summary,
+        "facets": facts.facets,
         "nodes": nodes,
         "total": total,
         "page": page,
         "limit": limit,
-    })
+    }))
 }
 
 /// Normalises a `node_explorer_live_facts` row where the scalar columns were
@@ -1116,6 +1117,14 @@ mod tests {
     #[test]
     fn natural_sort_orders_numbers() {
         assert_eq!(natural_cmp("node2", "node10"), Ordering::Less);
+        assert_eq!(natural_cmp("香港2号", "香港10号"), Ordering::Less);
+        assert_eq!(natural_cmp("🇺🇸01", "🇺🇸1"), Ordering::Greater);
+        assert_eq!(natural_cmp("001", "1港"), Ordering::Greater);
+        assert_eq!(natural_cmp("0a", "00b"), Ordering::Less);
+        assert_eq!(
+            natural_cmp("100000000000000000000", "99"),
+            Ordering::Greater
+        );
         assert_eq!(natural_cmp("🇺🇸 A", "🇺🇸 A"), Ordering::Equal);
         assert_eq!(natural_cmp("a2b", "a10b"), Ordering::Less);
     }
@@ -1146,7 +1155,8 @@ mod tests {
             preferred: false,
             direction: Direction::Desc,
         };
-        let (page_rows, total, page, limit) = resolve_page(&rows, Some(&q), Utc::now(), 8);
+        let facts = Facts::new(rows);
+        let (page_rows, total, page, limit) = resolve_page(&facts, Some(&q), Utc::now(), 8);
         assert_eq!(total, 25);
         assert_eq!(page, 3);
         assert_eq!(limit, 10);
@@ -1176,8 +1186,23 @@ mod tests {
             preferred: false,
             direction: Direction::Desc,
         };
-        let (page_rows, ..) = resolve_page(&[row], Some(&q), Utc::now(), 8);
+        let facts = Facts::new(vec![row]);
+        let (page_rows, ..) = resolve_page(&facts, Some(&q), Utc::now(), 8);
         assert_eq!(page_rows.len(), 1);
+    }
+
+    #[test]
+    fn missing_payload_requires_new_snapshot_and_page_stats_stay_global() {
+        let facts = Facts::new(vec![row("one", "a", 2.0), row("two", "b", 4.0)]);
+        let page = [&facts.rows[0]];
+        let mut payloads = HashMap::new();
+        assert!(build_body(&facts, &page, &payloads, 1, 1, 50).is_none());
+        payloads.insert("one".into(), json!({"name":"a"}));
+        let body = build_body(&facts, &page, &payloads, 1, 1, 50).unwrap();
+        assert_eq!(body["totalNodes"], 2);
+        assert_eq!(body["total"], 1);
+        assert_eq!(body["summary"]["median"].as_f64(), Some(3.0));
+        assert_eq!(body["nodes"][0]["name"], "a");
     }
 
     #[test]
